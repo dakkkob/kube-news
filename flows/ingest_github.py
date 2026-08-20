@@ -38,17 +38,29 @@ def ingest_github_releases() -> dict[str, int]:
     config = load_sources_config()
     results: dict[str, int] = {}
 
+    failed: list[str] = []
     for repo_config in config.github_repos:
         repo_name = repo_config.full_name
-        new_count = ingest_repo(
-            owner=repo_config.owner,
-            repo=repo_config.repo,
-            content_type=repo_config.content_type,
-        )
-        results[repo_name] = new_count
+        try:
+            new_count = ingest_repo(
+                owner=repo_config.owner,
+                repo=repo_config.repo,
+                content_type=repo_config.content_type,
+            )
+            results[repo_name] = new_count
+        except Exception as exc:
+            # Isolate per-repo failures (e.g. a renamed/removed repo) so one bad
+            # source can't abort ingestion of all the others.
+            logger.error("Failed to ingest %s: %s", repo_name, exc)
+            print(f"{repo_name}: FAILED — {exc}")
+            results[repo_name] = 0
+            failed.append(repo_name)
 
     total_new = sum(results.values())
-    print(f"GitHub ingestion complete: {total_new} new items across {len(results)} repos")
+    print(
+        f"GitHub ingestion complete: {total_new} new items across {len(results)} repos "
+        f"({len(failed)} failed: {', '.join(failed) if failed else 'none'})"
+    )
     return results
 
 

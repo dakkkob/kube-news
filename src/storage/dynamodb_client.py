@@ -120,9 +120,7 @@ def _passes_confidence(item: dict[str, Any], min_confidence: float) -> bool:
     return float(conf_str) >= min_confidence
 
 
-def query_deprecations(
-    limit: int = 50, min_confidence: float = 0.5
-) -> list[dict[str, Any]]:
+def query_deprecations(limit: int = 50, min_confidence: float = 0.5) -> list[dict[str, Any]]:
     """Query items flagged as deprecations, sorted by date."""
     items = _paginated_scan(Attr("is_deprecation").eq("true"), limit * 2)
     items = [i for i in items if _passes_confidence(i, min_confidence)]
@@ -130,9 +128,7 @@ def query_deprecations(
     return items[:limit]
 
 
-def query_security(
-    limit: int = 50, min_confidence: float = 0.5
-) -> list[dict[str, Any]]:
+def query_security(limit: int = 50, min_confidence: float = 0.5) -> list[dict[str, Any]]:
     """Query items flagged as security issues."""
     items = _paginated_scan(Attr("is_security").eq("true"), limit * 2)
     items = [i for i in items if _passes_confidence(i, min_confidence)]

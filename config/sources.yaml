@@ -50,7 +50,12 @@ github_repos:
   - owner: kubernetes-sigs
     repo: karpenter
     schedule: daily
-    description: "Node autoscaler — key for EKS upgrades"
+    description: "Node autoscaler (core) — key for EKS upgrades"
+
+  - owner: aws
+    repo: karpenter-provider-aws
+    schedule: daily
+    description: "Karpenter AWS provider — EKS node provisioning releases"
 
   - owner: aquasecurity
     repo: trivy
@@ -77,10 +82,10 @@ github_repos:
     schedule: daily
     description: "Container runtime — CNCF graduated"
 
-  - owner: google
+  - owner: cel-expr
     repo: cel-spec
     schedule: weekly
-    description: "CEL language spec — tracks CEL adoption in K8s"
+    description: "CEL language spec — tracks CEL adoption in K8s (moved from google/cel-spec)"
 
   - owner: envoyproxy
     repo: envoy

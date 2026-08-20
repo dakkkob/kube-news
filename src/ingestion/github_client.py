@@ -36,7 +36,7 @@ def fetch_releases(owner: str, repo: str, per_page: int = 30) -> list[dict[str, 
     url = f"{BASE_URL}/repos/{owner}/{repo}/releases"
     items = []
 
-    with httpx.Client(timeout=TIMEOUT, headers=_headers()) as client:
+    with httpx.Client(timeout=TIMEOUT, headers=_headers(), follow_redirects=True) as client:
         response = client.get(url, params={"per_page": per_page})
         response.raise_for_status()
         releases = response.json()
@@ -70,7 +70,7 @@ def fetch_keps(owner: str = "kubernetes", repo: str = "enhancements") -> list[di
     url = f"{BASE_URL}/repos/{owner}/{repo}/git/trees/master"
     items: list[dict[str, Any]] = []
 
-    with httpx.Client(timeout=TIMEOUT, headers=_headers()) as client:
+    with httpx.Client(timeout=TIMEOUT, headers=_headers(), follow_redirects=True) as client:
         # Get the top-level tree
         response = client.get(url, params={"recursive": "false"})
         response.raise_for_status()
