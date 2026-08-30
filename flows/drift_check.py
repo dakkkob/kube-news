@@ -14,10 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import httpx  # noqa: E402
 from prefect import flow, task  # noqa: E402
 
-from src.config import GITHUB_TOKEN  # noqa: E402
+from src.config import GITHUB_REPO, GITHUB_TOKEN  # noqa: E402
 from src.mlops.drift_detector import DriftResult, run_all_checks  # noqa: E402
-
-GITHUB_REPO = "dakkkob/kube-news"
 
 
 @task(retries=1, retry_delay_seconds=30, log_prints=True)

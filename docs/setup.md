@@ -27,13 +27,21 @@ gh repo create kube-news --public --source=. --push
 
 ### GitHub Personal Access Token (free)
 
-1. Go to https://github.com/settings/tokens?type=beta
+1. Go to https://github.com/settings/personal-access-tokens
 2. Click **Generate new token** (fine-grained)
 3. Name: `kube-news`, Expiration: 90 days
-4. Repository access: **Public repositories (read-only)** — that's all we need
-5. Copy the token (`github_pat_...`)
+4. Repository access: **Only select repositories** → `dakkkob/kube-news`
+5. Permissions: **Contents: Read and write** (Metadata: Read-only is added automatically)
+6. Copy the token (`github_pat_...`)
 
-> Without a token you get 60 requests/hour. With one: 5,000/hour.
+The token does two jobs:
+
+- **Ingestion rate limits** — without a token you get 60 requests/hour, with one 5,000/hour.
+  Reading *public* repos needs no explicit grant, so a token scoped to just `kube-news` still
+  lifts the limit for `kubernetes/kubernetes`, `kyverno`, `helm`, `istio` and the rest.
+- **Triggering retraining** — `flows/drift_check.py` sends a `repository_dispatch` event to
+  `dakkkob/kube-news`. That API requires **Contents: write** on the target repo; a read-only
+  token returns 403 and the automated retraining loop silently never fires.
 
 ### AWS Account (free tier)
 
@@ -225,6 +233,53 @@ sudo systemctl status prefect-worker
 sudo cat /var/log/kube-news-setup.log
 ```
 
+### Rotating the GitHub token
+
+The fine-grained PAT expires (90 days by default) and GitHub emails a warning 7 days out. Expiry is
+**silent**: `_headers()` in `src/ingestion/github_client.py` just omits the `Authorization` header, so
+ingestion drops to the 60 req/hour anonymous limit, and `drift_check` starts getting 403s on dispatch.
+
+Mint the replacement per section 2, then update the value in **three** places:
+
+1. `.env` — local dev
+2. `infra/terraform/terraform.tfvars` — `github_token`, for future instance rebuilds
+3. `/home/kubenews/app/.env` **on the EC2 instance** — the value the scheduled pipeline actually uses
+
+> ⚠️ **`terraform apply` does not update the running instance.** The token reaches the box through
+> `user_data.sh.tpl`, which runs once at first boot. `user_data_replace_on_change` is unset (defaults
+> to `false`), so applying only updates Terraform state. Place 3 must be edited by hand.
+
+The instance is stopped outside pipeline hours, so start it first:
+
+```bash
+cd infra/terraform
+INSTANCE_ID=$(terraform output -raw ec2_instance_id)
+aws ec2 start-instances --instance-ids "$INSTANCE_ID" --region eu-north-1
+aws ec2 wait instance-running --instance-ids "$INSTANCE_ID" --region eu-north-1
+# give the SSM agent ~30s after 'running' before the session will connect
+aws ssm start-session --target "$INSTANCE_ID" --region eu-north-1
+```
+
+Then inside the session:
+
+```bash
+sudo sed -i 's|^GITHUB_TOKEN=.*|GITHUB_TOKEN=github_pat_NEW_VALUE|' /home/kubenews/app/.env
+sudo grep -c '^GITHUB_TOKEN=github_pat_' /home/kubenews/app/.env   # expect: 1
+sudo systemctl restart prefect-worker   # EnvironmentFile is only read at service start
+sudo systemctl status prefect-worker --no-pager
+```
+
+Verify the new token locally:
+
+```bash
+# Rate limit — expect x-ratelimit-limit: 5000, not 60
+curl -sI -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit \
+  | grep -iE 'x-ratelimit-limit|token-expiration'
+```
+
+To verify the dispatch permission, run the `drift-check` flow (or `gh workflow run
+retrain-classifier.yml`) — a 403 in the flow logs means **Contents: write** is missing.
+
 ---
 
 ## 9. Deploy to Streamlit Community Cloud
@@ -284,7 +339,8 @@ The workflow trains a DistilBERT classifier on silver labels, uploads to S3, and
 - `.env` is in `.gitignore` — never committed
 - `.env.example` has only placeholder values — safe to commit
 - GitHub Actions uses OIDC (temporary credentials) — no AWS keys stored in repo
-- The GitHub token only needs **public repo read** access
+- The GitHub token is scoped to a single repo (`kube-news`) with **Contents: write** — the minimum
+  for `repository_dispatch`. Public repo reads need no grant at all.
 - Streamlit Cloud uses a dedicated read-only IAM user (`kube-news-streamlit`) — not your dev keys
 - Streamlit secrets are encrypted at rest and only visible to the app owner
 - EC2 uses an IAM instance profile — no access keys on the instance

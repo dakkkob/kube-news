@@ -32,6 +32,9 @@ AWS_REGION=${aws_region}
 S3_BUCKET=${s3_bucket}
 DYNAMODB_TABLE=${dynamodb_table}
 GITHUB_TOKEN=${github_token}
+%{ if github_org != "" ~}
+GITHUB_REPO=${github_org}/${github_repo}
+%{ endif ~}
 PREFECT_API_URL=${prefect_api_url}
 PREFECT_API_KEY=${prefect_api_key}
 HF_API_TOKEN=${hf_api_token}
