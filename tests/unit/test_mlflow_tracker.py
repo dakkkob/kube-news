@@ -11,6 +11,7 @@ from src.mlops.mlflow_tracker import log_classification_batch  # noqa: E402
 
 
 @patch("src.mlops.mlflow_tracker.MLFLOW_TRACKING_URI", "databricks")
+@patch("src.mlops.mlflow_tracker.MLFLOW_EXPERIMENT_NAME", "kube-news-classifier")
 def test_log_classification_batch() -> None:
     """Metrics are logged correctly for a classification batch."""
     mock_mlflow.reset_mock()

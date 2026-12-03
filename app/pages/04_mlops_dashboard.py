@@ -2,16 +2,22 @@
 
 import sys
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import streamlit as st  # noqa: E402
 
+from src.config import configured_sources  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
+    latest_published_at,
     query_classified_items,
     query_drift_metrics,
 )
+from src.version import deployed_commit  # noqa: E402
+
+QUIET_AFTER_DAYS = 60
 
 st.set_page_config(page_title="MLOps Dashboard | kube-news", page_icon="\U0001f4ca", layout="wide")
 
@@ -140,10 +146,63 @@ with st.spinner("Loading classified items..."):
 
             # Summary stats
             total = len(items)
-            avg_conf = sum(float(i.get("confidence", "0") or "0") for i in items) / total
+            # Only classifier confidences; items labelled at ingestion have none.
+            confs = [float(i["confidence"]) for i in items if i.get("confidence")]
+            avg_conf = sum(confs) / len(confs) if confs else 0.0
             col1, col2, col3 = st.columns(3)
             col1.metric("Total Items", total)
             col2.metric("Avg Confidence", f"{avg_conf:.3f}")
             col3.metric("Unique Labels", len(label_counts))
     except Exception as e:
         st.warning(f"Failed to load label distribution: {e}")
+
+st.markdown("---")
+
+# ---------------------------------------------------------------------------
+# Source freshness
+# ---------------------------------------------------------------------------
+
+st.markdown("### Source Freshness")
+st.caption(
+    f"Newest item per configured source. Sources with nothing new for {QUIET_AFTER_DAYS}+ days "
+    "are flagged: often just a slow upstream (EOL cycles, rarely updated blogs), but it can "
+    "also mean a moved repo or a dead feed."
+)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _source_freshness() -> list[dict]:
+    now = datetime.now(UTC)
+    rows = []
+    for source in configured_sources():
+        latest = latest_published_at(source)
+        try:
+            dt = datetime.fromisoformat(latest.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC)
+            days = (now - dt).days
+        except ValueError:
+            days = None
+        if days is None:
+            status = "\u2753 no items"
+        elif days > QUIET_AFTER_DAYS:
+            status = "\u26a0\ufe0f quiet"
+        else:
+            status = "\u2705 ok"
+        rows.append(
+            {"Source": source, "Newest item": latest[:10], "Days ago": days, "Status": status}
+        )
+    return sorted(rows, key=lambda r: -1 if r["Days ago"] is None else -r["Days ago"])
+
+
+with st.spinner("Checking sources..."):
+    try:
+        rows = _source_freshness()
+        quiet = sum(1 for r in rows if not r["Status"].startswith("\u2705"))
+        st.metric("Quiet sources", f"{quiet} / {len(rows)}")
+        st.dataframe(rows, hide_index=True, width="stretch")
+    except Exception as e:
+        st.warning(f"Failed to load source freshness: {e}")
+
+if commit := deployed_commit():
+    st.sidebar.caption(f"Deployed version: `{commit}`")

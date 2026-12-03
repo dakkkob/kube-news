@@ -122,3 +122,8 @@ else:
                 st.caption(f"\U0001f4c5 {date}")
                 if source_type:
                     st.caption(f"\U0001f3f7\ufe0f {source_type}")
+
+from src.version import deployed_commit  # noqa: E402
+
+if commit := deployed_commit():
+    st.sidebar.caption(f"Deployed version: `{commit}`")

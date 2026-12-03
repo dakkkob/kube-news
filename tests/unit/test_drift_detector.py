@@ -158,3 +158,25 @@ def test_confidence_drift_no_items(mock_query: MagicMock) -> None:
     result = check_confidence_drift(days=7)
     assert not result.is_drifted
     assert result.details.get("error") == "no_recent_items"
+
+
+@patch("src.mlops.drift_detector.save_drift_metric")
+@patch("src.mlops.drift_detector.get_drift_baseline")
+@patch("src.mlops.drift_detector.query_classified_items")
+def test_confidence_drift_ignores_prelabelled_items(
+    mock_query: MagicMock,
+    mock_baseline: MagicMock,
+    mock_save: MagicMock,
+) -> None:
+    """Items labelled at ingestion (empty confidence) must not count as 0."""
+    mock_query.return_value = [
+        {"confidence": "0.88", "label": "feature"},
+        {"confidence": "0.86", "label": "release"},
+        {"confidence": "", "label": "security"},
+        {"confidence": "", "label": "security"},
+    ]
+    mock_baseline.return_value = {"mean_confidence": "0.87"}
+
+    result = check_confidence_drift(days=7)
+    assert not result.is_drifted
+    assert abs(result.current_value - 0.87) < 1e-6

@@ -67,6 +67,17 @@ def load_sources_config(config_path: str | Path | None = None) -> SourcesConfig:
     return SourcesConfig(**raw)
 
 
+def configured_sources(config: SourcesConfig | None = None) -> list[str]:
+    """Source identifiers (as stored on items) for every configured source."""
+    cfg = config or load_sources_config()
+    sources = [f"github/{r.owner}/{r.repo}" for r in cfg.github_repos]
+    sources += [f"rss/{f.name}" for f in cfg.rss_feeds]
+    if cfg.cve_feeds:
+        sources.append("cve/kubernetes")  # cve_client uses a fixed source name
+    sources += [f"eol/{p.product}" for p in cfg.endoflife_products]
+    return sources
+
+
 # Common settings
 S3_BUCKET = os.environ.get("S3_BUCKET", "kube-news-raw")
 DYNAMODB_TABLE = os.environ.get("DYNAMODB_TABLE", "kube-news")

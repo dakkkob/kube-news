@@ -94,3 +94,8 @@ with tab_sec:
                                 st.caption(f"\U0001f3f7\ufe0f {source_type}")
         except Exception as e:
             st.error(f"Failed to load security advisories: {e}")
+
+from src.version import deployed_commit  # noqa: E402
+
+if commit := deployed_commit():
+    st.sidebar.caption(f"Deployed version: `{commit}`")
