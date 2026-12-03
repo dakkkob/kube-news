@@ -44,6 +44,17 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [x] Version-aware retrieval: `versions` payload in Qdrant (backfilled via
   `scripts/backfill_qdrant_versions.py`), extra version-filtered search + score boost.
   Baseline → now: hit@5 0.67 → 1.00, MRR 0.549 → 0.889 (24 questions).
+- [ ] **RAG chat feels very slow.** Measured locally (2026-12-03), one question takes ~5–10 s:
+  - LLM call 4–9 s, and the answer isn't streamed, so the user watches a spinner the whole
+    time. Stream it (`stream=True` + `st.write_stream`) so text starts after <1 s. Biggest win.
+  - S3 body fetches ~0.9 s (5 sequential `get_object` calls, worse from Streamlit Cloud's US
+    region to eu-north-1). Fetch in parallel (thread pool), or store a trimmed body in the
+    Qdrant payload and skip S3 entirely.
+  - Cold start ~7 s (import `sentence_transformers` 6 s + model load 1 s) on the first question
+    after the app wakes up. Load it with `st.cache_resource` at page load, not on first question.
+  - Qdrant search + query embedding are negligible (~0.1–0.3 s).
+- [ ] Prompt example "(e.g. … CVEs … are from 2023)" gets parroted: an Istio answer ended with
+  "Note: the most recent CVEs in our knowledge base are from 2023". Drop the concrete example.
 - [ ] Grow the eval set as real chat questions fail; add an answer-quality check (LLM-as-judge)
   once retrieval is solid. Questions with `max_age_days` will need refreshing if sources go quiet.
 - [ ] Chunk long posts (~300 tokens) before embedding. MiniLM truncates at 256 tokens, so long
