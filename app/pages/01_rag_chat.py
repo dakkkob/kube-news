@@ -112,3 +112,8 @@ if query:
             st.session_state.messages.append({"role": "assistant", "content": f"Error: {e}"})
 
 _warm_up()
+
+from src.version import deployed_commit  # noqa: E402
+
+if commit := deployed_commit():
+    st.sidebar.caption(f"Deployed version: `{commit}`")

@@ -135,11 +135,7 @@ rss_feeds:
     description: "Falco runtime security blog"
 
   # Tier 4 — Aggregators
-  - url: "https://www.cncf.io/feed/?post_type=lf_kubeweekly"
-    name: kubeweekly
-    schedule: weekly
-    description: "KubeWeekly curated roundup"
-
+  # KubeWeekly (cncf.io/feed/?post_type=lf_kubeweekly) removed 2026-12: feed stopped in May 2025.
   - url: "https://www.cncf.io/feed/"
     name: cncf-blog
     schedule: daily

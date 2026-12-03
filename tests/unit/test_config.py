@@ -49,3 +49,24 @@ def test_config_path_override():
     default_path = Path(__file__).parent.parent.parent / "config" / "sources.yaml"
     config = load_sources_config(default_path)
     assert len(config.github_repos) > 0
+
+
+def test_configured_sources_match_item_source_names():
+    from src.config import configured_sources, load_sources_config
+
+    sources = configured_sources(load_sources_config())
+    assert "github/kubernetes/kubernetes" in sources
+    assert "github/kubernetes/enhancements" in sources
+    assert "rss/kubernetes-blog" in sources
+    assert "cve/kubernetes" in sources
+    assert "eol/kubernetes" in sources
+    assert len(sources) == len(set(sources))
+
+
+def test_deployed_commit_is_short_hash_and_date():
+    import re
+
+    from src.version import deployed_commit
+
+    commit = deployed_commit()
+    assert commit == "" or re.fullmatch(r"[0-9a-f]{7,} \(\d{4}-\d{2}-\d{2}\)", commit)

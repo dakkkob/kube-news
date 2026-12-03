@@ -4,11 +4,11 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 
 ## Data quality
 
-- [ ] **Silent source failures.** No new items since Feb–Mar 2026 from crossplane, gatekeeper,
-  gateway-api, argo-cd, cilium (GitHub releases) and eol/argo-cd, eol/cilium. kubeweekly
-  (since 2025-05) and helm-blog (since 2026-06) look dead. Fix the sources, and add a
-  per-source freshness check ("no new item in N days") to the drift-check flow or the
-  MLOps dashboard so this gets noticed.
+- [x] ~~Silent source failures~~: not a bug. crossplane, gatekeeper, gateway-api, argo-cd, cilium
+  were deliberately removed from `sources.yaml` on 2026-03-26; their old items remain in the DB.
+  helm-blog just posts rarely. The KubeWeekly feed stopped upstream in May 2025 → removed.
+  Added a "Source Freshness" table to the MLOps dashboard (newest item per configured source,
+  flags 60+ days quiet) so this is visible at a glance.
 - [ ] **Link-only release bodies.** Istio GitHub releases (and probably others) have a body like
   `[Release Notes](https://istio.io/...)`, so classification, embedding and RAG get nothing
   useful. Follow the release-notes link during ingestion when the body is shorter than ~200 chars.
@@ -18,8 +18,8 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 - [x] `strip_html` treated CVE version ranges (`<= v1.34.11 … >= v1.34.12`) as an HTML tag and
   deleted the affected versions, so RAG reported fixed versions as affected (20/95 CVEs).
 - [x] Re-embedded those 20 CVEs (and refreshed their extracted entities) with the fixed cleaning.
-- [ ] Drift check counts pre-labelled items' empty `confidence` as 0, dragging the 7-day average
-  down whenever CVEs arrive. Exclude items without a classifier confidence.
+- [x] Drift check (and dashboard "Avg Confidence") no longer count pre-labelled items' empty
+  `confidence` as 0.
 
 ## Classifier / MLOps loop
 
@@ -68,8 +68,8 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [ ] README (can be built from `docs/architecture.md`).
 - [ ] `tests/integration/` is empty. Add one end-to-end smoke test on a fixture item.
 - [ ] CI runs Python 3.11 while local dev runs 3.14+. Pick one target or test both.
-- [ ] `test_mlflow_tracker::test_log_classification_batch` fails when real MLflow env vars are
-  loaded (passes in CI). Make the test independent of the environment.
+- [x] `test_mlflow_tracker` no longer depends on the real MLflow env vars.
+- [x] Sidebar shows the deployed commit (`src/version.py`), so a stale Streamlit app is obvious.
 - [ ] Qdrant client 1.20 vs server 1.17 compatibility warning. Pin the client to 1.17.x/1.18.x.
 - [ ] EC2 never updates its code (repo cloned once by user_data). Add
   `ExecStartPre=/usr/bin/git -C /home/kubenews/app pull --ff-only` (+ `pip install -e '.[ml]'`

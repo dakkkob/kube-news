@@ -87,6 +87,12 @@ def query_by_source(source: str, limit: int = 100) -> list[dict[str, Any]]:
     return result
 
 
+def latest_published_at(source: str) -> str:
+    """published_at of the newest item from a source ("" if none)."""
+    items = query_by_source(source, limit=1)
+    return str(items[0].get("published_at", "")) if items else ""
+
+
 def _paginated_scan(filter_expr: Any, limit: int) -> list[dict[str, Any]]:
     """Paginate a DynamoDB scan with a FilterExpression.
 

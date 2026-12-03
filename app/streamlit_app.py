@@ -69,3 +69,8 @@ st.sidebar.caption(
     "Classified with zero-shot BART-MNLI. "
     "Embeddings: all-MiniLM-L6-v2."
 )
+
+from src.version import deployed_commit  # noqa: E402
+
+if commit := deployed_commit():
+    st.sidebar.caption(f"Deployed version: `{commit}`")

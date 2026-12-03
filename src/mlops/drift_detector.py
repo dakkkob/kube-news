@@ -135,6 +135,9 @@ def check_confidence_drift(days: int = 7) -> DriftResult:
     now = datetime.now(UTC).isoformat()
 
     items = query_classified_items(days=days, min_confidence=0.0, limit=1000)
+    # Items labelled at ingestion (e.g. CVEs) have no classifier confidence; counting
+    # them as 0 would drag the average down whenever such a batch arrives.
+    items = [item for item in items if item.get("confidence")]
     if not items:
         return DriftResult(
             check_type="confidence",
@@ -146,7 +149,7 @@ def check_confidence_drift(days: int = 7) -> DriftResult:
             details={"error": "no_recent_items"},
         )
 
-    confidences = [float(item.get("confidence", "0") or "0") for item in items]
+    confidences = [float(item["confidence"]) for item in items]
     current_avg = float(np.mean(confidences))
 
     baseline = get_drift_baseline("confidence")
