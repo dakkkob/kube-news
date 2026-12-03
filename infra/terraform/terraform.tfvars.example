@@ -10,10 +10,11 @@ hf_api_token   = "hf_your_token_here"
 qdrant_url     = "https://your-cluster.cloud.qdrant.io:6333"
 qdrant_api_key = "your_qdrant_api_key_here"
 
-# Phase 2 — MLflow on DagsHub
-mlflow_tracking_uri      = "https://dagshub.com/your-user/kube-news.mlflow"
-mlflow_tracking_username = "your-dagshub-username"
-mlflow_tracking_password = "your-dagshub-token"
+# Phase 2 — MLflow on Databricks Free Edition
+mlflow_tracking_uri    = "databricks"
+mlflow_experiment_name = "/Users/you@example.com/kube-news-classifier"
+databricks_host        = "https://dbc-xxxxxxxx-xxxx.cloud.databricks.com"
+databricks_token       = "dapi_your_token_here"
 
 # Uncomment if you want GitHub Actions OIDC
 # github_org = "your-github-username"

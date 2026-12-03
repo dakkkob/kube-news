@@ -5,11 +5,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from src.config import MLFLOW_TRACKING_URI
+from src.config import MLFLOW_EXPERIMENT_NAME, MLFLOW_TRACKING_URI
 
 logger = logging.getLogger(__name__)
-
-EXPERIMENT_NAME = "kube-news-classifier"
 
 
 def _ensure_mlflow() -> bool:
@@ -42,7 +40,7 @@ def log_classification_batch(
     import mlflow
 
     mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-    mlflow.set_experiment(EXPERIMENT_NAME)
+    mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
 
     # Compute metrics
     labels = [item.get("label", "unknown") for item in items]

@@ -2,7 +2,7 @@
 
 Designed to run on GitHub Actions (7 GB RAM).  Reads training data from
 DynamoDB + S3, trains a DistilBERT sequence classifier, evaluates, logs
-metrics to MLflow on DagsHub, and uploads the model to S3.
+metrics to MLflow (Databricks Free), and uploads the model to S3.
 
 Usage:
     python models/classifier/train.py
@@ -33,6 +33,7 @@ from transformers import (
 from src.config import (
     AWS_REGION,
     CLASSIFIER_S3_PREFIX,
+    MLFLOW_EXPERIMENT_NAME,
     MLFLOW_TRACKING_URI,
     S3_BUCKET,
 )
@@ -273,7 +274,7 @@ def train() -> None:
             import mlflow
 
             mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-            mlflow.set_experiment("kube-news-classifier")
+            mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
 
             with mlflow.start_run(run_name=f"distilbert-v{version}"):
                 mlflow.log_params(

@@ -10,7 +10,7 @@ sys.modules["mlflow"] = mock_mlflow
 from src.mlops.mlflow_tracker import log_classification_batch  # noqa: E402
 
 
-@patch("src.mlops.mlflow_tracker.MLFLOW_TRACKING_URI", "https://dagshub.com/test/test.mlflow")
+@patch("src.mlops.mlflow_tracker.MLFLOW_TRACKING_URI", "databricks")
 def test_log_classification_batch() -> None:
     """Metrics are logged correctly for a classification batch."""
     mock_mlflow.reset_mock()

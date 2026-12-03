@@ -43,6 +43,9 @@ QDRANT_API_KEY=${qdrant_api_key}
 MLFLOW_TRACKING_URI=${mlflow_tracking_uri}
 MLFLOW_TRACKING_USERNAME=${mlflow_tracking_username}
 MLFLOW_TRACKING_PASSWORD=${mlflow_tracking_password}
+MLFLOW_EXPERIMENT_NAME=${mlflow_experiment_name}
+DATABRICKS_HOST=${databricks_host}
+DATABRICKS_TOKEN=${databricks_token}
 ENVEOF
 
 chown kubenews:kubenews /home/kubenews/app/.env
