@@ -1,0 +1,67 @@
+# Retrieval eval set for the RAG chat.
+#
+# A question is a hit if any of the top-k retrieved items matches any of its `expect` entries.
+# Matcher fields (all given fields must match):
+#   title_contains: case-insensitive substring of the item title
+#   source:         exact source, e.g. cve/kubernetes
+#   source_prefix:  source prefix, e.g. github/istio/
+#   max_age_days:   item published within N days (for "latest" questions)
+
+questions:
+  # --- version-specific -------------------------------------------------
+  - q: What's deprecated in Kubernetes 1.35?
+    expect: [{title_contains: "v1.35 Sneak Peek"}]
+  - q: What's deprecated in Kubernetes 1.36?
+    expect:
+      - {title_contains: "v1.36 Sneak Peek"}
+      - {title_contains: "v1.36: Deprecation and removal"}
+  - q: What's coming in Kubernetes 1.38?
+    expect: [{title_contains: "v1.38 Sneak Peek"}]
+  - q: When does Kubernetes 1.35 reach end of life?
+    expect: [{source: eol/kubernetes, title_contains: "1.35"}]
+  - q: When is Kubernetes 1.37 end of life?
+    expect: [{source: eol/kubernetes, title_contains: "1.37"}]
+  - q: What changed in Kubernetes v1.35.11?
+    expect: [{source: github/kubernetes/kubernetes, title_contains: "v1.35.11"}]
+  - q: Amazon EKS upgrade from 1.35 to 1.36
+    expect: [{title_contains: "From 1.35 to 1.36"}]
+
+  # --- latest / what's new -----------------------------------------------
+  - q: Latest security CVEs in Kubernetes
+    expect: [{source: cve/kubernetes, max_age_days: 120}]
+  - q: What's new in Istio?
+    expect:
+      - {source_prefix: github/istio/, max_age_days: 60}
+      - {source: rss/istio-news, max_age_days: 60}
+  - q: What is the latest Kyverno release?
+    expect: [{source: github/kyverno/kyverno, max_age_days: 60}]
+  - q: Latest Karpenter release
+    expect: [{source_prefix: github/aws/karpenter, max_age_days: 60}, {source_prefix: github/kubernetes-sigs/karpenter, max_age_days: 60}]
+  - q: What's new in Prometheus?
+    expect: [{source: github/prometheus/prometheus, max_age_days: 60}]
+  - q: Recent Falco news
+    expect: [{source_prefix: rss/falco, max_age_days: 120}, {source_prefix: github/falcosecurity, max_age_days: 120}]
+
+  # --- conceptual / topical -----------------------------------------------
+  - q: Gateway API vs Ingress — what should I use?
+    expect: [{title_contains: "Ingress2Gateway"}, {title_contains: "Ingress NGINX Retirement"}]
+  - q: Is ingress-nginx being retired?
+    expect: [{title_contains: "Ingress NGINX Retirement"}]
+  - q: Is the kube-proxy IPVS mode being removed?
+    expect: [{title_contains: "removal of the kube-proxy IPVS"}]
+  - q: Are Service ExternalIPs deprecated?
+    expect: [{title_contains: "Service ExternalIPs"}]
+  - q: How does in-place pod resize work?
+    expect: [{title_contains: "In-Place Pod Resize"}]
+  - q: Dynamic Resource Allocation updates
+    expect: [{title_contains: "DRA Updates"}, {title_contains: "Era of DRA"}]
+  - q: Kyverno CEL policy performance
+    expect: [{title_contains: "CEL admission cost"}]
+  - q: Bitnami images removed from ECR
+    expect: [{title_contains: "Bitnami image removal"}]
+  - q: selfLink removal
+    expect: [{title_contains: "remove-selflink"}]
+  - q: Running the kubelet rootless in a user namespace
+    expect: [{title_contains: "v1.37 Sneak Peek"}, {title_contains: "KubeletInUserNamespace"}]
+  - q: Which GKE versions are supported?
+    expect: [{source: eol/google-kubernetes-engine}]

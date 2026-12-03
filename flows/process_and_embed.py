@@ -11,7 +11,11 @@ from src.processing.classifier import classify_text
 from src.processing.embedder import embed_batch
 from src.processing.entity_extractor import extract_entities
 from src.processing.text_cleaner import build_document
-from src.storage.dynamodb_client import query_unprocessed, update_processing_results
+from src.storage.dynamodb_client import (
+    mark_embedded,
+    query_unprocessed,
+    update_processing_results,
+)
 from src.storage.qdrant_client import ensure_collection, upsert_items
 from src.storage.s3_client import get_item
 
@@ -30,15 +34,21 @@ def fetch_unprocessed(limit: int = 100) -> list[dict]:
 
 @task(retries=1, retry_delay_seconds=30, log_prints=True)
 def load_full_items(db_items: list[dict]) -> list[dict]:
-    """Load full item data from S3 for items that have an s3_key."""
+    """Load full item data from S3 for items that have an s3_key.
+
+    Items that already have a label in DynamoDB (labelled at ingestion) are marked
+    ``prelabeled`` so they are embedded but not re-classified.
+    """
     full_items = []
     for db_item in db_items:
+        db_label = db_item.get("label", "")
         s3_key = db_item.get("s3_key", "")
         if s3_key:
             try:
                 full_item = get_item(s3_key)
                 # Carry over DB fields not in S3
                 full_item["s3_key"] = s3_key
+                full_item["label"] = db_label
                 full_items.append(full_item)
             except Exception:
                 logger.warning("Failed to load S3 item: %s", s3_key)
@@ -46,6 +56,9 @@ def load_full_items(db_items: list[dict]) -> list[dict]:
                 full_items.append(db_item)
         else:
             full_items.append(db_item)
+
+    for item in full_items:
+        item["prelabeled"] = bool(item.get("label"))
 
     print(f"Loaded {len(full_items)} items from S3")
     return full_items
@@ -55,6 +68,8 @@ def load_full_items(db_items: list[dict]) -> list[dict]:
 def classify_items(items: list[dict]) -> list[dict]:
     """Classify each item using zero-shot BART-MNLI."""
     for item in items:
+        if item.get("prelabeled"):
+            continue
         doc = build_document(item)
         if not doc:
             item["label"] = "unknown"
@@ -65,8 +80,10 @@ def classify_items(items: list[dict]) -> list[dict]:
         item["label"] = result["label"]
         item["confidence"] = result["confidence"]
 
-    classified = sum(1 for i in items if i.get("label") not in ("unknown", ""))
-    print(f"Classified {classified}/{len(items)} items")
+    to_classify = [i for i in items if not i.get("prelabeled")]
+    classified = sum(1 for i in to_classify if i.get("label") not in ("unknown", ""))
+    skipped = len(items) - len(to_classify)
+    print(f"Classified {classified}/{len(to_classify)} items ({skipped} pre-labelled, skipped)")
     return items
 
 
@@ -104,9 +121,14 @@ def embed_and_upsert(items: list[dict]) -> int:
 
 @task(log_prints=True)
 def update_dynamo_labels(items: list[dict]) -> int:
-    """Write classification + entity results back to DynamoDB."""
+    """Write classification + entity results back to DynamoDB and mark items embedded."""
     updated = 0
     for item in items:
+        if item.get("prelabeled"):
+            mark_embedded(item["item_id"], entities=item.get("entities"))
+            updated += 1
+            continue
+
         label = item.get("label", "unknown")
         confidence = float(item.get("confidence", 0.0))
         is_dep = label == "deprecation"
@@ -121,6 +143,7 @@ def update_dynamo_labels(items: list[dict]) -> int:
             is_security=is_sec,
             entities=entities,
         )
+        mark_embedded(item["item_id"])
         updated += 1
 
     print(f"Updated {updated} items in DynamoDB")
@@ -144,8 +167,10 @@ def process_and_embed(limit: int = 100) -> dict[str, int]:
     updated = update_dynamo_labels(items)
 
     # Log metrics to MLflow (best-effort, never blocks pipeline)
+    classified_items = [i for i in items if not i.get("prelabeled")]
     try:
-        log_classification_batch(items, batch_size=BATCH_SIZE, upserted=upserted)
+        if classified_items:
+            log_classification_batch(classified_items, batch_size=BATCH_SIZE, upserted=upserted)
     except Exception:
         logger.warning("MLflow logging failed, continuing", exc_info=True)
 

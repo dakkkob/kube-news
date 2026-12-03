@@ -147,3 +147,15 @@ def build_document(item: dict[str, str | None]) -> str:
         parts.append(clean_text(body))
 
     return " ".join(parts) if parts else ""
+
+
+# Matches "1.35", "v1.35", "v1.35.11", "1.35.0-beta.0" (-> "1.35.0"); not part of a longer number.
+_VERSION_RE = re.compile(r"(?<![\w.])v?(\d+\.\d+(?:\.\d+)?)(?!\.?\d)")
+
+
+def extract_versions(text: str) -> list[str]:
+    """Extract version numbers (without a leading 'v'), in order of appearance, deduplicated."""
+    seen: dict[str, None] = {}
+    for match in _VERSION_RE.finditer(text or ""):
+        seen[match.group(1)] = None
+    return list(seen)

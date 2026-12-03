@@ -40,6 +40,7 @@ dev = [
     "moto[s3,dynamodb]>=5.0.0",
     "types-PyYAML>=6.0.0",
     "numpy>=1.24.0",
+    "qdrant-client>=1.11.0",  # imported by src.rag.retriever tests
 ]
 
 [tool.hatch.build.targets.wheel]
