@@ -44,17 +44,14 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [x] Version-aware retrieval: `versions` payload in Qdrant (backfilled via
   `scripts/backfill_qdrant_versions.py`), extra version-filtered search + score boost.
   Baseline → now: hit@5 0.67 → 1.00, MRR 0.549 → 0.889 (24 questions).
-- [ ] **RAG chat feels very slow.** Measured locally (2026-12-03), one question takes ~5–10 s:
-  - LLM call 4–9 s, and the answer isn't streamed, so the user watches a spinner the whole
-    time. Stream it (`stream=True` + `st.write_stream`) so text starts after <1 s. Biggest win.
-  - S3 body fetches ~0.9 s (5 sequential `get_object` calls, worse from Streamlit Cloud's US
-    region to eu-north-1). Fetch in parallel (thread pool), or store a trimmed body in the
-    Qdrant payload and skip S3 entirely.
-  - Cold start ~7 s (import `sentence_transformers` 6 s + model load 1 s) on the first question
-    after the app wakes up. Load it with `st.cache_resource` at page load, not on first question.
-  - Qdrant search + query embedding are negligible (~0.1–0.3 s).
-- [ ] Prompt example "(e.g. … CVEs … are from 2023)" gets parroted: an Istio answer ended with
-  "Note: the most recent CVEs in our knowledge base are from 2023". Drop the concrete example.
+- [x] **RAG chat felt very slow** (~5–10 s of spinner). Now: answer is streamed (first text
+  after ~0.7–2.5 s locally), S3 bodies fetched in parallel through one shared boto3 client
+  (was a new client per call), embedding model + Qdrant indexes warmed up after the page
+  renders (`st.cache_resource`) instead of on the first question.
+- [ ] If still slow from Streamlit Cloud: store a trimmed body in the Qdrant payload to skip S3
+  (US → eu-north-1 round trips), and/or reduce `max_tokens`.
+- [x] The "most recent … are from 2023" note was parroted from the prompt example. The note is
+  now computed in code (only for "latest" questions whose newest result is >90 days old).
 - [ ] Grow the eval set as real chat questions fail; add an answer-quality check (LLM-as-judge)
   once retrieval is solid. Questions with `max_age_days` will need refreshing if sources go quiet.
 - [ ] Chunk long posts (~300 tokens) before embedding. MiniLM truncates at 256 tokens, so long
@@ -77,5 +74,8 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [ ] EC2 never updates its code (repo cloned once by user_data). Add
   `ExecStartPre=/usr/bin/git -C /home/kubenews/app pull --ff-only` (+ `pip install -e '.[ml]'`
   when deps change) to `prefect-worker.service`, so merges deploy on the next scheduled boot.
+- [ ] Streamlit Cloud doesn't reload `src/` modules on redeploy (only files under `app/`), so
+  after merging changes to `src/` the app must be rebooted ("Manage app" → Reboot) to pick
+  them up. Document it in setup.md, or automate the reboot.
 - [ ] Local Prefect API key expired (401). Dev IAM user can't `ec2:DescribeInstances`
   (would help health checks).

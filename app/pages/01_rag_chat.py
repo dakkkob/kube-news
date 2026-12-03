@@ -9,16 +9,36 @@ import contextlib  # noqa: E402
 
 import streamlit as st  # noqa: E402
 
-from src.rag.chat_engine import chat  # noqa: E402
+from src.processing.embedder import _get_model  # noqa: E402
+from src.rag.chat_engine import chat_stream  # noqa: E402
 from src.storage.qdrant_client import ensure_indexes  # noqa: E402
 
 st.set_page_config(page_title="RAG Chat | kube-news", page_icon="\U0001f4ac", layout="wide")
 
-# Create Qdrant payload indexes if they don't exist (idempotent, runs once)
-if "qdrant_indexes_ready" not in st.session_state:
+
+@st.cache_resource(show_spinner=False)
+def _warm_up() -> bool:
+    """Load the embedding model and ensure Qdrant indexes once per app process.
+
+    Called at the end of the script, so the page renders first and the ~7 s cold
+    start happens while the user is typing instead of after the first question.
+    """
     with contextlib.suppress(Exception):
         ensure_indexes()
-    st.session_state.qdrant_indexes_ready = True
+    _get_model()
+    return True
+
+
+def _render_sources(sources: list[dict]) -> None:
+    with st.expander(f"Sources ({len(sources)})"):
+        for i, src in enumerate(sources, 1):
+            score = src.get("score", 0)
+            date = src.get("published_at", "")[:10]
+            st.markdown(
+                f"**[Source {i}]** [{src['title']}]({src['url']})  \n"
+                f"`{src['source']}` | {date} | relevance: {score}"
+            )
+
 
 st.title("\U0001f4ac Kubernetes Knowledge Chat")
 st.caption("Ask anything about Kubernetes releases, deprecations, security, and CNCF projects.")
@@ -53,14 +73,7 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg.get("sources"):
-            with st.expander(f"Sources ({len(msg['sources'])})"):
-                for i, src in enumerate(msg["sources"], 1):
-                    score = src.get("score", 0)
-                    date = src.get("published_at", "")[:10]
-                    st.markdown(
-                        f"**[Source {i}]** [{src['title']}]({src['url']})  \n"
-                        f"`{src['source']}` | {date} | relevance: {score}"
-                    )
+            _render_sources(msg["sources"])
 
 # Handle input — either from text input or example button
 query = st.chat_input("Ask about Kubernetes...")
@@ -79,38 +92,23 @@ if query:
         if msg["role"] in ("user", "assistant"):
             history.append({"role": msg["role"], "content": msg["content"]})
 
-    # Get RAG response
-    with st.chat_message("assistant"), st.spinner("Searching knowledge base..."):
+    # Get RAG response: retrieval behind a spinner, then stream the answer.
+    with st.chat_message("assistant"):
         try:
-            result = chat(query, top_k=top_k, conversation_history=history[:-1])
-            answer = result["answer"]
-            sources = result["sources"]
-
-            st.markdown(answer)
-
+            with st.spinner("Searching knowledge base..."):
+                sources, chunks = chat_stream(query, top_k=top_k, conversation_history=history[:-1])
+            answer = st.write_stream(chunks)
+            if not isinstance(answer, str):
+                answer = "".join(str(part) for part in answer)
             if sources:
-                with st.expander(f"Sources ({len(sources)})"):
-                    for i, src in enumerate(sources, 1):
-                        score = src.get("score", 0)
-                        date = src.get("published_at", "")[:10]
-                        st.markdown(
-                            f"**[Source {i}]** [{src['title']}]({src['url']})  \n"
-                            f"`{src['source']}` | {date} | relevance: {score}"
-                        )
+                _render_sources(sources)
 
             st.session_state.messages.append(
-                {
-                    "role": "assistant",
-                    "content": answer,
-                    "sources": sources,
-                }
+                {"role": "assistant", "content": answer, "sources": sources}
             )
 
         except Exception as e:
             st.error(f"Error: {e}")
-            st.session_state.messages.append(
-                {
-                    "role": "assistant",
-                    "content": f"Error: {e}",
-                }
-            )
+            st.session_state.messages.append({"role": "assistant", "content": f"Error: {e}"})
+
+_warm_up()

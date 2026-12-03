@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from openai import OpenAI
+from openai.types.chat import ChatCompletionChunk
 
 from src.config import OPENAI_API_KEY
 from src.processing.text_cleaner import extract_relevant_snippet
-from src.rag.retriever import retrieve
+from src.rag.retriever import _is_recency_sensitive, retrieve
 
 logger = logging.getLogger(__name__)
 
@@ -26,14 +29,13 @@ share what it does contain. Release entries often only have a version, date and 
 list those (e.g. "the latest Istio releases are 1.31.4 (2026-11-06), ...") and point \
 to the release-notes URLs rather than refusing.
 - Always present relevant information from the context, even if the sources are older. \
-When the user asks for "latest" or "recent" items and the newest source is more than \
-~3 months old, add a note about the actual dates (e.g., "Note: the most recent CVEs in \
-our knowledge base are from 2023"). Otherwise don't add such a note.
+Only mention how old the sources are if the context includes a "Freshness note".
 - Focus on actionable information: what changed, what's deprecated, what to migrate to.
 - Be concise but thorough.\
 """
 
 MAX_CONTEXT_CHARS = 12000
+STALE_AFTER = timedelta(days=90)
 
 
 def _format_metadata(result: dict[str, Any]) -> str:
@@ -87,37 +89,28 @@ def _build_context(results: list[dict[str, Any]], query: str) -> str:
     return "\n\n---\n\n".join(blocks)
 
 
-def chat(
-    query: str,
-    top_k: int = 5,
-    conversation_history: list[dict[str, str]] | None = None,
-) -> dict[str, Any]:
-    """Run a RAG query: retrieve context, build prompt, call LLM.
-
-    Returns dict with keys: answer, sources (list of {title, url, source, score}).
-    """
-    results = retrieve(query, top_k=top_k)
-    context = _build_context(results, query)
-
-    messages: list[dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
-
-    if conversation_history:
-        messages.extend(conversation_history)
-
-    user_message = f"Context:\n{context}\n\nQuestion: {query}"
-    messages.append({"role": "user", "content": user_message})
-
-    client = OpenAI(api_key=OPENAI_API_KEY)
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=messages,  # type: ignore[arg-type]
-        temperature=0.3,
-        max_tokens=1024,
+def _freshness_note(results: list[dict[str, Any]], query: str) -> str:
+    """For "latest" questions whose newest result is old, tell the model so it can say so."""
+    if not _is_recency_sensitive(query):
+        return ""
+    dates = [r["published_at"][:10] for r in results if r.get("published_at")]
+    if not dates:
+        return ""
+    newest = max(dates)
+    try:
+        newest_dt = datetime.fromisoformat(newest).replace(tzinfo=UTC)
+    except ValueError:
+        return ""
+    if datetime.now(UTC) - newest_dt <= STALE_AFTER:
+        return ""
+    return (
+        f"Freshness note: the newest matching item in the knowledge base is from {newest}; "
+        "tell the user the information may not be the latest."
     )
 
-    answer = response.choices[0].message.content or ""
 
-    sources = [
+def _sources(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
         {
             "title": r["title"],
             "url": r["url"],
@@ -128,4 +121,57 @@ def chat(
         for r in results
     ]
 
-    return {"answer": answer, "sources": sources}
+
+def chat_stream(
+    query: str,
+    top_k: int = 5,
+    conversation_history: list[dict[str, str]] | None = None,
+) -> tuple[list[dict[str, Any]], Iterator[str]]:
+    """Retrieve context, then stream the LLM answer.
+
+    Returns (sources, answer_chunks): sources are available immediately, the answer
+    arrives as text chunks while the LLM generates it.
+    """
+    results = retrieve(query, top_k=top_k)
+    context = _build_context(results, query)
+    note = _freshness_note(results, query)
+
+    messages: list[dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if conversation_history:
+        messages.extend(conversation_history)
+    user_message = f"Context:\n{context}\n\n"
+    if note:
+        user_message += f"{note}\n\n"
+    user_message += f"Question: {query}"
+    messages.append({"role": "user", "content": user_message})
+
+    client = OpenAI(api_key=OPENAI_API_KEY)
+    stream = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=messages,  # type: ignore[arg-type]
+        temperature=0.3,
+        max_tokens=1024,
+        stream=True,
+    )
+
+    def chunks() -> Iterator[str]:
+        for chunk in stream:
+            if not isinstance(chunk, ChatCompletionChunk):
+                continue
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+
+    return _sources(results), chunks()
+
+
+def chat(
+    query: str,
+    top_k: int = 5,
+    conversation_history: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Run a RAG query and wait for the full answer.
+
+    Returns dict with keys: answer, sources (list of {title, url, source, score}).
+    """
+    sources, chunks = chat_stream(query, top_k=top_k, conversation_history=conversation_history)
+    return {"answer": "".join(chunks), "sources": sources}

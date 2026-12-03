@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
+from functools import cache
 from typing import Any
 
 import boto3
@@ -14,7 +15,9 @@ from src.config import AWS_REGION, S3_BUCKET
 logger = logging.getLogger(__name__)
 
 
+@cache
 def _get_client() -> Any:
+    """One shared client: creating clients is slow and not thread-safe, using them is both."""
     return boto3.client("s3", region_name=AWS_REGION)
 
 
