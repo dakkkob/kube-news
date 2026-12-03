@@ -58,3 +58,19 @@ def test_build_document_uses_content_fallback():
     assert "Title" in doc
     assert "HTML content" in doc
     assert "<p>" not in doc
+
+
+def test_strip_html_keeps_version_ranges():
+    text = (
+        "#### Affected Versions\nkcm: <= v1.34.11\nkcm: <= v1.35.8\n"
+        "#### Fixed Versions\nkcm: >= v1.34.12\n"
+    )
+    result = strip_html(text)
+    assert "<= v1.34.11" in result
+    assert "<= v1.35.8" in result
+    assert ">= v1.34.12" in result
+
+
+def test_strip_html_still_removes_tags_with_attributes_and_comments():
+    result = strip_html('<a href="x">link</a><br/><!-- note --> a < b')
+    assert result.split() == ["link", "a", "<", "b"]

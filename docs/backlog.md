@@ -15,6 +15,9 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 - [x] **Pre-labelled items were never embedded.** CVE items are labelled `security` at ingestion,
   and process-and-embed only picked up unlabelled items, so 6 CVEs (incl. all Aug–Nov 2026 ones)
   never reached Qdrant. Now tracked via `embedded_at`; backfilled (`scripts/backfill_embedded_at.py`).
+- [x] `strip_html` treated CVE version ranges (`<= v1.34.11 … >= v1.34.12`) as an HTML tag and
+  deleted the affected versions, so RAG reported fixed versions as affected (20/95 CVEs).
+- [x] Re-embedded those 20 CVEs (and refreshed their extracted entities) with the fixed cleaning.
 - [ ] Drift check counts pre-labelled items' empty `confidence` as 0, dragging the 7-day average
   down whenever CVEs arrive. Exclude items without a classifier confidence.
 
@@ -47,6 +50,8 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
   blog posts are effectively searched by their intro only.
 - [ ] Hybrid keyword + vector search (Qdrant sparse vectors / BM25) instead of only
   regex-based version boosting.
+- [x] Version questions drop results naming only other versions (1.37/1.38 Sneak Peek for a 1.35
+  question); `eol/*` support-date records demoted unless the question is about support/EOL.
 - [ ] Rerank ~25 candidates with a small CPU cross-encoder (e.g. ms-marco-MiniLM).
 - [x] Prompt: when bodies are thin, summarise what metadata says (versions, dates) instead of refusing.
 

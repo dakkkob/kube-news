@@ -93,3 +93,41 @@ def test_duplicate_hits_keep_best_score():
 
     results = _run("Latest CVE", search)
     assert [r["item_id"] for r in results] == ["a"]
+
+
+@pytest.mark.parametrize(
+    ("query_versions", "title", "expected"),
+    [
+        (["1.35"], "Kubernetes v1.35 Sneak Peek", True),
+        (["1.35"], "v1.35.11", True),
+        (["1.35.11"], "kubernetes 1.35", True),
+        (["1.35"], "Kubernetes v1.37 Sneak Peek", False),
+        (["1.3"], "Kubernetes v1.35 Sneak Peek", False),
+        (["1.35"], "Ingress NGINX Retirement", None),
+    ],
+)
+def test_version_match(query_versions, title, expected):
+    assert retriever._version_match(query_versions, title) is expected
+
+
+def test_version_query_drops_other_versions():
+    def search(_vec, limit, sources=None, label=None, versions=None):
+        return [
+            _hit("v135", "Kubernetes v1.35 Sneak Peek", 0.60),
+            _hit("v137", "Kubernetes v1.37 Sneak Peek", 0.75),
+            _hit("blog", "Ingress NGINX Retirement", 0.50),
+        ]
+
+    ids = [r["item_id"] for r in _run("What's deprecated in Kubernetes 1.35?", search)]
+    assert ids == ["v135", "blog"]
+
+
+def test_eol_items_demoted_unless_lifecycle_question():
+    def search(_vec, limit, sources=None, label=None, versions=None):
+        return [
+            _hit("eol", "kubernetes 1.35", 0.70, source="eol/kubernetes"),
+            _hit("blog", "Kubernetes v1.35 Sneak Peek", 0.66),
+        ]
+
+    assert _run("What's deprecated in Kubernetes 1.35?", search)[0]["item_id"] == "blog"
+    assert _run("When does Kubernetes 1.35 reach end of life?", search)[0]["item_id"] == "eol"
