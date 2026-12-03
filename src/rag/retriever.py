@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from functools import cache
 from typing import Any
@@ -259,7 +260,10 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
     ranked = sorted(best.values(), key=lambda x: x[0], reverse=True)
     ranked = [(score, hit) for score, hit in ranked if score >= MIN_RELEVANCE_SCORE][:top_k]
 
-    # Fetch full text from S3 only for the final results.
+    # Fetch full text from S3 only for the final results, in parallel.
+    hits = [hit for _, hit in ranked]
+    with ThreadPoolExecutor(max_workers=max(len(hits), 1)) as executor:
+        bodies = list(executor.map(_enrich_hit, hits))
     return [
         {
             "item_id": hit.get("item_id", ""),
@@ -269,7 +273,7 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
             "published_at": hit.get("published_at", ""),
             "label": hit.get("label", ""),
             "score": round(score, 4),
-            **_enrich_hit(hit),
+            **body,
         }
-        for score, hit in ranked
+        for (score, hit), body in zip(ranked, bodies, strict=True)
     ]
