@@ -77,5 +77,8 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [ ] EC2 never updates its code (repo cloned once by user_data). Add
   `ExecStartPre=/usr/bin/git -C /home/kubenews/app pull --ff-only` (+ `pip install -e '.[ml]'`
   when deps change) to `prefect-worker.service`, so merges deploy on the next scheduled boot.
+- [ ] Streamlit Cloud doesn't reload `src/` modules on redeploy (only files under `app/`), so
+  after merging changes to `src/` the app must be rebooted ("Manage app" → Reboot) to pick
+  them up. Document it in setup.md, or automate the reboot.
 - [ ] Local Prefect API key expired (401). Dev IAM user can't `ec2:DescribeInstances`
   (would help health checks).
