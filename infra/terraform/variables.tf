@@ -63,23 +63,43 @@ variable "qdrant_api_key" {
   default     = ""
 }
 
-# MLflow on DagsHub
+# MLflow tracking (Databricks Free Edition, or any MLflow server)
 variable "mlflow_tracking_uri" {
-  description = "MLflow tracking URI (DagsHub)"
+  description = "MLflow tracking URI (\"databricks\" or a server URL)"
   type        = string
   sensitive   = true
   default     = ""
 }
 
 variable "mlflow_tracking_username" {
-  description = "MLflow / DagsHub username"
+  description = "MLflow server username (unused with Databricks)"
   type        = string
   sensitive   = true
   default     = ""
 }
 
 variable "mlflow_tracking_password" {
-  description = "MLflow / DagsHub token"
+  description = "MLflow server password/token (unused with Databricks)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "mlflow_experiment_name" {
+  description = "MLflow experiment name (Databricks: /Users/<email>/kube-news-classifier)"
+  type        = string
+  default     = "kube-news-classifier"
+}
+
+variable "databricks_host" {
+  description = "Databricks workspace URL"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "databricks_token" {
+  description = "Databricks personal access token"
   type        = string
   sensitive   = true
   default     = ""

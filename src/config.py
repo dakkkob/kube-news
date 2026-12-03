@@ -80,6 +80,8 @@ QDRANT_COLLECTION = os.environ.get("QDRANT_COLLECTION", "kube-news")
 MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", "")
 MLFLOW_TRACKING_USERNAME = os.environ.get("MLFLOW_TRACKING_USERNAME", "")
 MLFLOW_TRACKING_PASSWORD = os.environ.get("MLFLOW_TRACKING_PASSWORD", "")
+# On Databricks this must be a workspace path, e.g. /Users/<email>/kube-news-classifier
+MLFLOW_EXPERIMENT_NAME = os.environ.get("MLFLOW_EXPERIMENT_NAME", "kube-news-classifier")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 
 # Phase 4: MLOps

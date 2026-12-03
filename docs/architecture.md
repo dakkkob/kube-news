@@ -149,7 +149,7 @@
   │  3. Fine-tune DistilBERT (5 epochs)     │
   │  4. Evaluate (accuracy, F1)              │
   │  5. Upload model to S3 v{N}/             │
-  │  6. Log to MLflow on DagsHub             │
+  │  6. Log to MLflow on Databricks          │
   │  7. Open PR with CURRENT_MODEL update    │
   └──────────────────────────────────────────┘
                │
@@ -298,7 +298,7 @@ kube-news-raw/
 | Embeddings | all-MiniLM-L6-v2 (384-dim, CPU) | Free / local |
 | Classifier | DistilBERT fine-tuned → zero-shot BART-MNLI fallback | Free |
 | LLM | gpt-4o-mini (RAG chat) | Pay-per-use |
-| Experiment Tracking | MLflow on DagsHub | Free |
+| Experiment Tracking | MLflow on Databricks Free Edition | Free |
 | Frontend | Streamlit Community Cloud | Free |
 | CI/CD | GitHub Actions (lint, test, retrain) | Free (public repo) |
 | IaC | Terraform | Free |

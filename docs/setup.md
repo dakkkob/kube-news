@@ -88,9 +88,11 @@ The token does two jobs:
   - Enable "Make calls to the serverless Inference API" permission
 - **Qdrant Cloud**: https://cloud.qdrant.io/ (free 1GB cluster)
   - Create a cluster, get the URL and API key from the dashboard
-- **DagsHub/MLflow**: https://dagshub.com/ (sign up with GitHub)
-  - Create/connect a repo, get token from Settings → Tokens
-  - Tracking URI: `https://dagshub.com/<username>/kube-news.mlflow`
+- **MLflow on Databricks Free Edition**: https://www.databricks.com/learn/free-edition
+  - Sign up for **Free Edition** (not the trial); note your workspace URL → `DATABRICKS_HOST`
+  - Avatar → Settings → Developer → Access tokens → Generate new token → `DATABRICKS_TOKEN`
+  - Tracking URI: `databricks`; experiment name: `/Users/<your-login-email>/kube-news-classifier`
+  - (Any other MLflow server works too: set `MLFLOW_TRACKING_URI` to its URL plus `MLFLOW_TRACKING_USERNAME`/`PASSWORD`)
 
 ### Phase 3 keys (RAG chat + Streamlit app)
 
@@ -324,9 +326,10 @@ The retraining workflow triggers automatically when drift is detected, or manual
 1. **Enable PR creation:** Settings → Actions → General → check **"Allow GitHub Actions to create and approve pull requests"**
 2. **Add repository secrets** (Settings → Secrets and variables → Actions):
    - `AWS_ROLE_ARN` — from `terraform output -raw github_actions_role_arn`
-   - `MLFLOW_TRACKING_URI` — `https://dagshub.com/<username>/kube-news.mlflow`
-   - `MLFLOW_TRACKING_USERNAME` — your DagsHub username
-   - `MLFLOW_TRACKING_PASSWORD` — your DagsHub token
+   - `MLFLOW_TRACKING_URI` — `databricks`
+   - `MLFLOW_EXPERIMENT_NAME` — `/Users/<your-login-email>/kube-news-classifier`
+   - `DATABRICKS_HOST` — your workspace URL
+   - `DATABRICKS_TOKEN` — your Databricks personal access token
 3. **Manual trigger:** `gh workflow run retrain-classifier.yml`
 4. **Automated trigger:** The drift-check flow sends a `repository_dispatch` event when drift is detected
 

@@ -74,21 +74,24 @@ resource "aws_instance" "worker" {
   vpc_security_group_ids = [aws_security_group.worker.id]
 
   user_data = templatefile("${path.module}/user_data.sh.tpl", {
-    project_name    = var.project_name
-    aws_region      = var.aws_region
-    prefect_api_url = var.prefect_api_url
-    prefect_api_key = var.prefect_api_key
-    github_token    = var.github_token
-    github_org      = var.github_org
-    github_repo     = var.github_repo
-    s3_bucket       = aws_s3_bucket.raw.id
-    dynamodb_table  = aws_dynamodb_table.main.name
-    hf_api_token    = var.hf_api_token
-    qdrant_url              = var.qdrant_url
-    qdrant_api_key          = var.qdrant_api_key
+    project_name             = var.project_name
+    aws_region               = var.aws_region
+    prefect_api_url          = var.prefect_api_url
+    prefect_api_key          = var.prefect_api_key
+    github_token             = var.github_token
+    github_org               = var.github_org
+    github_repo              = var.github_repo
+    s3_bucket                = aws_s3_bucket.raw.id
+    dynamodb_table           = aws_dynamodb_table.main.name
+    hf_api_token             = var.hf_api_token
+    qdrant_url               = var.qdrant_url
+    qdrant_api_key           = var.qdrant_api_key
     mlflow_tracking_uri      = var.mlflow_tracking_uri
     mlflow_tracking_username = var.mlflow_tracking_username
     mlflow_tracking_password = var.mlflow_tracking_password
+    mlflow_experiment_name   = var.mlflow_experiment_name
+    databricks_host          = var.databricks_host
+    databricks_token         = var.databricks_token
   })
 
   root_block_device {
