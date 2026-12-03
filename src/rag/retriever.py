@@ -32,6 +32,11 @@ LATEST_POOL_SIZE = 100
 VERSION_CANDIDATES = 10
 VERSION_BOOST = 0.15
 
+# eol/* items are short "version X: support dates" records that match many queries
+# strongly; demote them unless the question is about support / lifecycle.
+EOL_PENALTY = 0.1
+_LIFECYCLE_KEYWORDS = ("eol", "end of life", "end-of-life", "support", "lifecycle", "expire")
+
 _RECENCY_KEYWORDS = frozenset(
     {
         "latest",
@@ -75,6 +80,25 @@ _INTENT_FILTERS: list[dict[str, Any]] = [
         "label": None,
     },
 ]
+
+
+def _asks_about_lifecycle(query: str) -> bool:
+    query_lower = query.lower()
+    return any(re.search(rf"\b{re.escape(kw)}", query_lower) for kw in _LIFECYCLE_KEYWORDS)
+
+
+def _versions_compatible(a: str, b: str) -> bool:
+    """ "1.35" matches "1.35" and "1.35.11" (either way round), but not "1.36" or "1.3"."""
+    return a == b or a.startswith(b + ".") or b.startswith(a + ".")
+
+
+def _version_match(query_versions: list[str], title: str) -> bool | None:
+    """True if the title mentions a queried version, False if it mentions only other
+    versions, None if the title has no version at all."""
+    title_versions = extract_versions(title)
+    if not title_versions:
+        return None
+    return any(_versions_compatible(q, t) for q in query_versions for t in title_versions)
 
 
 def _is_recency_sensitive(query: str) -> bool:
@@ -173,7 +197,8 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
     - "latest / what's new" queries naming a project or intent rank that project's
       items mostly by date instead of similarity;
     - queries containing a version ("1.35") pull in and boost items with that version
-      in the title.
+      in the title, and drop items whose title names only other versions;
+    - eol/* support-date records are demoted unless the question is about lifecycle.
 
     Returns a list of dicts with keys: item_id, source, title, url,
     published_at, label, score, body (plus optional structured metadata).
@@ -214,14 +239,20 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
         )
 
     # Score every candidate, keeping the best score per item.
+    lifecycle_query = _asks_about_lifecycle(query)
     best: dict[str, tuple[float, dict[str, Any]]] = {}
     for hit, recency_weight in candidates:
         item_id = hit.get("item_id", "")
+        version_match = _version_match(versions, hit.get("title", "")) if versions else None
+        if version_match is False:
+            continue  # e.g. "v1.37 Sneak Peek" for a question about 1.35
         similarity = hit.get("score", 0.0)
         recency = _recency_score(hit.get("published_at", ""))
         combined = similarity * (1 - recency_weight) + recency * recency_weight
-        if versions and set(versions) & set(extract_versions(hit.get("title", ""))):
+        if version_match:
             combined += VERSION_BOOST
+        if hit.get("source", "").startswith("eol/") and not lifecycle_query:
+            combined -= EOL_PENALTY
         if item_id not in best or combined > best[item_id][0]:
             best[item_id] = (combined, hit)
 
