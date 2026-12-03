@@ -5,10 +5,14 @@ from __future__ import annotations
 import html
 import re
 
+# Real tags / comments only: "<" must be followed by a tag name (or "/", "!--"), so version
+# ranges like "<= v1.34.11 ... >= v1.34.12" in CVE text are not mistaken for a tag.
+_HTML_TAG_RE = re.compile(r"<!--.*?-->|</?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?/?>", re.DOTALL)
+
 
 def strip_html(text: str) -> str:
     """Remove HTML tags and decode entities."""
-    text = re.sub(r"<[^>]+>", " ", text)
+    text = _HTML_TAG_RE.sub(" ", text)
     return html.unescape(text)
 
 

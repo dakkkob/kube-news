@@ -26,8 +26,9 @@ share what it does contain. Release entries often only have a version, date and 
 list those (e.g. "the latest Istio releases are 1.31.4 (2026-11-06), ...") and point \
 to the release-notes URLs rather than refusing.
 - Always present relevant information from the context, even if the sources are older. \
-When the user asks for "latest" or "recent" items, include a note about the actual \
-dates (e.g., "Note: the most recent CVEs in our knowledge base are from 2023").
+When the user asks for "latest" or "recent" items and the newest source is more than \
+~3 months old, add a note about the actual dates (e.g., "Note: the most recent CVEs in \
+our knowledge base are from 2023"). Otherwise don't add such a note.
 - Focus on actionable information: what changed, what's deprecated, what to migrate to.
 - Be concise but thorough.\
 """
