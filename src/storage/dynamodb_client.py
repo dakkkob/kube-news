@@ -137,8 +137,30 @@ def query_security(limit: int = 50, min_confidence: float = 0.5) -> list[dict[st
 
 
 def query_unprocessed(limit: int = 100) -> list[dict[str, Any]]:
-    """Query items that haven't been classified yet (label is empty)."""
-    return _paginated_scan(Attr("label").eq("") | Attr("label").not_exists(), limit)
+    """Query items that still need processing: not classified yet, or not embedded yet.
+
+    Items labelled at ingestion (e.g. CVEs -> "security") have a label but still
+    need entity extraction and embedding, so ``embedded_at`` is tracked separately.
+    """
+    return _paginated_scan(
+        Attr("label").eq("") | Attr("label").not_exists() | Attr("embedded_at").not_exists(),
+        limit,
+    )
+
+
+def mark_embedded(item_id: str, entities: dict[str, Any] | None = None) -> None:
+    """Record that an item was embedded into Qdrant (optionally storing its entities)."""
+    table = _get_table()
+    update_expr = "SET embedded_at = :ts"
+    expr_values: dict[str, Any] = {":ts": datetime.now(UTC).isoformat()}
+    if entities:
+        update_expr += ", entities = :ent"
+        expr_values[":ent"] = entities
+    table.update_item(
+        Key={"item_id": item_id},
+        UpdateExpression=update_expr,
+        ExpressionAttributeValues=expr_values,
+    )
 
 
 def update_processing_results(

@@ -12,6 +12,7 @@ from qdrant_client.models import (
     Distance,
     FieldCondition,
     Filter,
+    MatchAny,
     MatchValue,
     PayloadSchemaType,
     PointStruct,
@@ -20,6 +21,7 @@ from qdrant_client.models import (
 
 from src.config import QDRANT_API_KEY, QDRANT_COLLECTION, QDRANT_URL
 from src.processing.embedder import EMBEDDING_DIM
+from src.processing.text_cleaner import extract_versions
 
 logger = logging.getLogger(__name__)
 
@@ -53,14 +55,14 @@ def ensure_collection() -> None:
 def ensure_indexes() -> None:
     """Create keyword payload indexes for filtered search (idempotent)."""
     client = _get_client()
-    for field in ("source", "label"):
+    for field in ("source", "label", "versions"):
         with contextlib.suppress(Exception):
             client.create_payload_index(
                 collection_name=QDRANT_COLLECTION,
                 field_name=field,
                 field_schema=PayloadSchemaType.KEYWORD,
             )
-    logger.info("Ensured payload indexes on source, label")
+    logger.info("Ensured payload indexes on source, label, versions")
 
 
 def upsert_items(
@@ -84,6 +86,7 @@ def upsert_items(
             "published_at": item.get("published_at", ""),
             "label": item.get("label", ""),
             "s3_key": item.get("s3_key", ""),
+            "versions": extract_versions(item.get("title", "")),
         }
         points.append(
             PointStruct(
@@ -105,11 +108,13 @@ def search(
     limit: int = 10,
     sources: list[str] | None = None,
     label: str | None = None,
+    versions: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Search for similar items by vector, optionally filtered by source or label.
 
     When both sources and label are given, items matching *any* condition are
-    returned (OR / ``should`` logic).
+    returned (OR / ``should`` logic). ``versions`` is an additional required
+    condition: the item title must contain at least one of them.
     """
     client = _get_client()
 
@@ -119,7 +124,12 @@ def search(
             conditions.append(FieldCondition(key="source", match=MatchValue(value=src)))
     if label:
         conditions.append(FieldCondition(key="label", match=MatchValue(value=label)))
-    query_filter = Filter(should=conditions) if conditions else None  # type: ignore[arg-type]
+    must = [FieldCondition(key="versions", match=MatchAny(any=versions))] if versions else None
+    query_filter = (
+        Filter(should=conditions or None, must=must)  # type: ignore[arg-type]
+        if conditions or must
+        else None
+    )
 
     results = client.query_points(
         collection_name=QDRANT_COLLECTION,

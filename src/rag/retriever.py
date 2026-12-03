@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from datetime import UTC, datetime
+from functools import cache
 from typing import Any
 
+from src.config import load_sources_config
 from src.processing.embedder import embed_text
+from src.processing.text_cleaner import extract_versions
 from src.storage.qdrant_client import search as qdrant_search
 from src.storage.s3_client import get_item
 
@@ -19,6 +23,14 @@ RECENCY_HALF_LIFE_DAYS = 90
 CANDIDATE_MULTIPLIER = 4
 FILTERED_CANDIDATES = 5
 MIN_RELEVANCE_SCORE = 0.3
+
+# "Latest X" queries: pull every item of the target sources and rank mostly by date.
+LATEST_RECENCY_WEIGHT = 0.7
+LATEST_POOL_SIZE = 100
+
+# Version-specific queries ("deprecated in 1.35"): extra filtered search + score boost.
+VERSION_CANDIDATES = 10
+VERSION_BOOST = 0.15
 
 _RECENCY_KEYWORDS = frozenset(
     {
@@ -88,6 +100,36 @@ def _detect_intent(query: str) -> dict[str, Any] | None:
     return None
 
 
+@cache
+def _source_aliases() -> dict[str, list[str]]:
+    """Map project names (e.g. "istio", "karpenter") to the sources that cover them.
+
+    Aliases are the repo / feed / product name and its first hyphen-separated part,
+    so "karpenter-provider-aws" and "istio-news" are found by "karpenter" and "istio".
+    """
+    cfg = load_sources_config()
+    sources: list[tuple[str, str]] = [
+        *((f"github/{r.owner}/{r.repo}", r.repo) for r in cfg.github_repos),
+        *((f"rss/{f.name}", f.name) for f in cfg.rss_feeds),
+        *((f"eol/{p.product}", p.product) for p in cfg.endoflife_products),
+    ]
+    aliases: dict[str, list[str]] = {}
+    for source, name in sources:
+        for alias in {name.lower(), name.lower().split("-")[0]}:
+            aliases.setdefault(alias, []).append(source)
+    return aliases
+
+
+def _project_sources(query: str) -> list[str]:
+    """Sources for projects named in the query, e.g. "What's new in Istio?" -> istio sources."""
+    query_lower = query.lower()
+    found: list[str] = []
+    for alias, sources in _source_aliases().items():
+        if re.search(rf"(?<![\w-]){re.escape(alias)}(?![\w-])", query_lower):
+            found.extend(s for s in sources if s not in found)
+    return found
+
+
 def _recency_score(published_at: str) -> float:
     """Compute a 0-1 recency score using exponential decay.
 
@@ -126,66 +168,77 @@ def _enrich_hit(hit: dict[str, Any]) -> dict[str, Any]:
 def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
     """Embed a query, search Qdrant, and enrich results with S3 full text.
 
-    Uses hybrid retrieval: a primary semantic search plus an optional
-    intent-filtered search that ensures relevant source types appear
-    in the candidate pool.
+    Hybrid retrieval on top of a primary semantic search:
+    - intent-filtered search (CVE, deprecation, ...) so relevant source types appear;
+    - "latest / what's new" queries naming a project or intent rank that project's
+      items mostly by date instead of similarity;
+    - queries containing a version ("1.35") pull in and boost items with that version
+      in the title.
 
     Returns a list of dicts with keys: item_id, source, title, url,
     published_at, label, score, body (plus optional structured metadata).
     """
-    expanded = _expand_query(query)
-    query_vector = embed_text(expanded)
-    recency_weight = RECENCY_WEIGHT_BOOSTED if _is_recency_sensitive(query) else RECENCY_WEIGHT
-
-    # Primary semantic search
-    hits = qdrant_search(query_vector, limit=top_k * CANDIDATE_MULTIPLIER)
-
-    # Hybrid: intent-filtered search to pull in relevant source types
     intent = _detect_intent(query)
-    if intent:
-        try:
-            filtered_hits = qdrant_search(
+    targets = _project_sources(query)
+    versions = extract_versions(query)
+    recent = _is_recency_sensitive(query)
+
+    # "Kubernetes " expansion only helps vague queries; it drowns out named projects.
+    query_vector = embed_text(query if targets or versions else _expand_query(query))
+    default_weight = RECENCY_WEIGHT_BOOSTED if recent else RECENCY_WEIGHT
+
+    # (hit, recency_weight) candidates; the same item may come from several searches.
+    candidates = [
+        (h, default_weight) for h in qdrant_search(query_vector, limit=top_k * CANDIDATE_MULTIPLIER)
+    ]
+
+    latest_sources = (intent or {}).get("sources") or targets
+    try:
+        if recent and latest_sources:
+            pool = qdrant_search(query_vector, limit=LATEST_POOL_SIZE, sources=latest_sources)
+            candidates += [(h, LATEST_RECENCY_WEIGHT) for h in pool]
+        elif intent:
+            filtered = qdrant_search(
                 query_vector,
                 limit=FILTERED_CANDIDATES,
                 sources=intent.get("sources"),
                 label=intent.get("label"),
             )
-            # Merge — primary hits take priority, filtered fills gaps
-            seen_in_primary = {h.get("item_id") for h in hits}
-            for fh in filtered_hits:
-                if fh.get("item_id") not in seen_in_primary:
-                    hits.append(fh)
-        except Exception:
-            logger.warning("Filtered search failed (missing index?), using semantic only")
-
-    results = []
-    seen_ids: set[str] = set()
-    for hit in hits:
-        item_id = hit.get("item_id", "")
-        if item_id in seen_ids:
-            continue
-        seen_ids.add(item_id)
-
-        enriched = _enrich_hit(hit)
-
-        published_at = hit.get("published_at", "")
-        similarity = hit.get("score", 0.0)
-        recency = _recency_score(published_at)
-        combined = similarity * (1 - recency_weight) + recency * recency_weight
-
-        results.append(
-            {
-                "item_id": item_id,
-                "source": hit.get("source", ""),
-                "title": hit.get("title", ""),
-                "url": hit.get("url", ""),
-                "published_at": published_at,
-                "label": hit.get("label", ""),
-                "score": round(combined, 4),
-                **enriched,
-            }
+            candidates += [(h, default_weight) for h in filtered]
+        if versions:
+            by_version = qdrant_search(query_vector, limit=VERSION_CANDIDATES, versions=versions)
+            candidates += [(h, default_weight) for h in by_version]
+    except Exception:
+        logger.warning(
+            "Filtered search failed (missing index?), using semantic only", exc_info=True
         )
 
-    results.sort(key=lambda r: r["score"], reverse=True)
-    results = [r for r in results if r["score"] >= MIN_RELEVANCE_SCORE]
-    return results[:top_k]
+    # Score every candidate, keeping the best score per item.
+    best: dict[str, tuple[float, dict[str, Any]]] = {}
+    for hit, recency_weight in candidates:
+        item_id = hit.get("item_id", "")
+        similarity = hit.get("score", 0.0)
+        recency = _recency_score(hit.get("published_at", ""))
+        combined = similarity * (1 - recency_weight) + recency * recency_weight
+        if versions and set(versions) & set(extract_versions(hit.get("title", ""))):
+            combined += VERSION_BOOST
+        if item_id not in best or combined > best[item_id][0]:
+            best[item_id] = (combined, hit)
+
+    ranked = sorted(best.values(), key=lambda x: x[0], reverse=True)
+    ranked = [(score, hit) for score, hit in ranked if score >= MIN_RELEVANCE_SCORE][:top_k]
+
+    # Fetch full text from S3 only for the final results.
+    return [
+        {
+            "item_id": hit.get("item_id", ""),
+            "source": hit.get("source", ""),
+            "title": hit.get("title", ""),
+            "url": hit.get("url", ""),
+            "published_at": hit.get("published_at", ""),
+            "label": hit.get("label", ""),
+            "score": round(score, 4),
+            **_enrich_hit(hit),
+        }
+        for score, hit in ranked
+    ]
