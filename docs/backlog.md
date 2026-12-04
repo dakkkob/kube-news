@@ -9,9 +9,14 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   helm-blog just posts rarely. The KubeWeekly feed stopped upstream in May 2025 → removed.
   Added a "Source Freshness" table to the MLOps dashboard (newest item per configured source,
   flags 60+ days quiet) so this is visible at a glance.
-- [ ] **Link-only release bodies.** Istio GitHub releases (and probably others) have a body like
-  `[Release Notes](https://istio.io/...)`, so classification, embedding and RAG get nothing
-  useful. Follow the release-notes link during ingestion when the body is shorter than ~200 chars.
+- [x] **Link-only release bodies.** Istio GitHub releases had a body like
+  `[Artifacts](...) [Release Notes](https://istio.io/...)`, so classification, embedding and RAG
+  got nothing useful. Ingestion now follows a "Release Notes" / "Changelog" link when the body
+  is only links, and stores the page's main text (`body_source_url` records the source).
+  Existing items (57 Istio releases): `scripts/backfill_link_only_releases.py`.
+- [ ] Trivy releases link to `github.com/.../CHANGELOG.md#<version>` and a Discussion. Not
+  followed (the page is the whole changelog); fetch the raw CHANGELOG.md and cut the anchored
+  section instead. Kyverno / Falco release candidates have empty bodies (nothing to follow).
 - [x] **Pre-labelled items were never embedded.** CVE items are labelled `security` at ingestion,
   and process-and-embed only picked up unlabelled items, so 6 CVEs (incl. all Aug–Nov 2026 ones)
   never reached Qdrant. Now tracked via `embedded_at`; backfilled (`scripts/backfill_embedded_at.py`).
