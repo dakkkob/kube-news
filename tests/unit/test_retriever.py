@@ -131,3 +131,56 @@ def test_eol_items_demoted_unless_lifecycle_question():
 
     assert _run("What's deprecated in Kubernetes 1.35?", search)[0]["item_id"] == "blog"
     assert _run("When does Kubernetes 1.35 reach end of life?", search)[0]["item_id"] == "eol"
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("Istio 1.32.0-rc.2", True),
+        ("Istio 1.32.0-beta.0", True),
+        ("Istio 1.32.0-alpha.0", True),
+        ("Kubernetes v1.35.0-rc.1", True),
+        ("Istio 1.32.0", False),
+        ("Kubernetes v1.35 Sneak Peek", False),
+        ("Announcing Istio 1.32.0", False),
+    ],
+)
+def test_is_prerelease(title, expected):
+    assert retriever._is_prerelease(title) is expected
+
+
+def _prerelease_search(_vec, limit, sources=None, label=None, versions=None):
+    # Empty-bodied pre-releases embed close to the bare question and outscore the release.
+    return [
+        _hit("beta", "Istio 1.32.0-beta.0", 0.85),
+        _hit("rc", "Istio 1.32.0-rc.2", 0.84),
+        _hit("ga", "Istio 1.32.0", 0.78),
+    ]
+
+
+def test_prereleases_demoted_for_release_question():
+    results = _run("What changed in Istio 1.32.0?", _prerelease_search)
+    assert results[0]["item_id"] == "ga"
+
+
+def test_prereleases_kept_when_asked_about():
+    results = _run("What changed in Istio 1.32.0 beta?", _prerelease_search)
+    assert results[0]["item_id"] == "beta"
+
+
+def test_latest_project_query_not_narrowed_by_project_intent():
+    """ "kyverno" maps to an eol/kyverno intent; the latest pool must still include releases."""
+
+    def search(_vec, limit, sources=None, label=None, versions=None):
+        if sources and "github/kyverno/kyverno" in sources:
+            return [
+                _hit("ga", "v1.20.0", 0.34, days=20, source="github/kyverno/kyverno"),
+                _hit("eol", "kyverno 1.20", 0.70, days=20, source="eol/kyverno"),
+            ]
+        if sources:
+            return [_hit("eol", "kyverno 1.20", 0.70, days=20, source="eol/kyverno")]
+        return [_hit("rc", "v1.20.0-rc.5", 0.50, days=21, source="github/kyverno/kyverno")]
+
+    results = _run("What is the latest Kyverno release?", search)
+    assert "ga" in [r["item_id"] for r in results]
+    assert results[0]["item_id"] != "rc"

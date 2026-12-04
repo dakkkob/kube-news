@@ -38,6 +38,14 @@ VERSION_BOOST = 0.15
 EOL_PENALTY = 0.1
 _LIFECYCLE_KEYWORDS = ("eol", "end of life", "end-of-life", "support", "lifecycle", "expire")
 
+# Pre-releases (1.32.0-rc.1) usually have empty / link-only bodies, so their embedding is
+# little more than the title and outranks the real release for "what changed in 1.32.0".
+PRERELEASE_PENALTY = 0.2
+_PRERELEASE_RE = re.compile(r"\d[-.]?(alpha|beta|rc)[.\d]*\b", re.IGNORECASE)
+_PRERELEASE_QUERY_RE = re.compile(
+    r"\b(alpha|beta|rc|pre-?release|release candidate)", re.IGNORECASE
+)
+
 _RECENCY_KEYWORDS = frozenset(
     {
         "latest",
@@ -86,6 +94,10 @@ _INTENT_FILTERS: list[dict[str, Any]] = [
 def _asks_about_lifecycle(query: str) -> bool:
     query_lower = query.lower()
     return any(re.search(rf"\b{re.escape(kw)}", query_lower) for kw in _LIFECYCLE_KEYWORDS)
+
+
+def _is_prerelease(title: str) -> bool:
+    return bool(_PRERELEASE_RE.search(title))
 
 
 def _versions_compatible(a: str, b: str) -> bool:
@@ -199,7 +211,8 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
       items mostly by date instead of similarity;
     - queries containing a version ("1.35") pull in and boost items with that version
       in the title, and drop items whose title names only other versions;
-    - eol/* support-date records are demoted unless the question is about lifecycle.
+    - eol/* support-date records are demoted unless the question is about lifecycle;
+    - pre-releases (alpha / beta / rc) are demoted unless the question asks about them.
 
     Returns a list of dicts with keys: item_id, source, title, url,
     published_at, label, score, body (plus optional structured metadata).
@@ -218,7 +231,14 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
         (h, default_weight) for h in qdrant_search(query_vector, limit=top_k * CANDIDATE_MULTIPLIER)
     ]
 
-    latest_sources = (intent or {}).get("sources") or targets
+    # A topical intent ("latest CVEs in Kubernetes" -> cve/kubernetes) beats the named project,
+    # unless the intent only covers part of that project: "latest Kyverno release" must search
+    # github/kyverno/kyverno, not just the eol/kyverno records the kyverno intent maps to.
+    intent_sources = (intent or {}).get("sources") or []
+    if intent_sources and not set(intent_sources) <= set(targets):
+        latest_sources = intent_sources
+    else:
+        latest_sources = targets
     try:
         if recent and latest_sources:
             pool = qdrant_search(query_vector, limit=LATEST_POOL_SIZE, sources=latest_sources)
@@ -241,6 +261,7 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
 
     # Score every candidate, keeping the best score per item.
     lifecycle_query = _asks_about_lifecycle(query)
+    prerelease_query = bool(_PRERELEASE_QUERY_RE.search(query))
     best: dict[str, tuple[float, dict[str, Any]]] = {}
     for hit, recency_weight in candidates:
         item_id = hit.get("item_id", "")
@@ -254,6 +275,8 @@ def retrieve(query: str, top_k: int = 5) -> list[dict[str, Any]]:
             combined += VERSION_BOOST
         if hit.get("source", "").startswith("eol/") and not lifecycle_query:
             combined -= EOL_PENALTY
+        if not prerelease_query and _is_prerelease(hit.get("title", "")):
+            combined -= PRERELEASE_PENALTY
         if item_id not in best or combined > best[item_id][0]:
             best[item_id] = (combined, hit)
 
