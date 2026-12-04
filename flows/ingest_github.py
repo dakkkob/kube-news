@@ -7,7 +7,7 @@ import logging
 from prefect import flow, task
 
 from src.config import load_sources_config
-from src.ingestion.github_client import fetch_keps, fetch_releases
+from src.ingestion.github_client import enrich_link_only_body, fetch_keps, fetch_releases
 from src.storage.dynamodb_client import item_exists, save_metadata
 from src.storage.s3_client import save_item
 
@@ -23,6 +23,10 @@ def ingest_repo(owner: str, repo: str, content_type: str = "releases") -> int:
     for item in items:
         if item_exists(item["item_id"]):
             continue
+
+        # Only for new items: following links costs one HTTP request per release.
+        if content_type == "releases":
+            enrich_link_only_body(item)
 
         s3_key = save_item(item)
         save_metadata(item, s3_key=s3_key)
