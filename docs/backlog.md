@@ -35,6 +35,8 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.
+- [ ] Nearly all Istio releases are labelled `security` (confidence 0.3–0.5), even link-only
+  pre-releases and the 1.32.0 feature release. Part of the label-skew problem above.
 - [ ] **Retrain loop never fired.** Only one (manual) retrain since April 2026. Run drift-check by
   hand to check whether thresholds are too loose or the GitHub dispatch fails silently.
 
@@ -65,6 +67,13 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
   regex-based version boosting.
 - [x] Version questions drop results naming only other versions (1.37/1.38 Sneak Peek for a 1.35
   question); `eol/*` support-date records demoted unless the question is about support/EOL.
+- [x] Pre-releases (empty / link-only `-alpha/-beta/-rc` bodies embed as just their title) outranked
+  the GA release for "what changed in Istio 1.32.0"; now demoted unless the question asks for them.
+- [x] "Latest Kyverno release" only searched `eol/kyverno` (the kyverno intent overrode the named
+  project), so the v1.20.0 GA release never surfaced.
+- [ ] Exact identifiers (GHSA-…, CVE-… inside release notes) aren't found: "Which Istio release
+  fixed GHSA-r567-vfff-9c27?" misses 1.32.1 although its body has the ID (deep in a 14k-char
+  page, past MiniLM's 256 tokens). Needs chunking and/or hybrid keyword search (below).
 - [ ] Rerank ~25 candidates with a small CPU cross-encoder (e.g. ms-marco-MiniLM).
 - [x] Prompt: when bodies are thin, summarise what metadata says (versions, dates) instead of refusing.
 
