@@ -74,6 +74,11 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [ ] Exact identifiers (GHSA-…, CVE-… inside release notes) aren't found: "Which Istio release
   fixed GHSA-r567-vfff-9c27?" misses 1.32.1 although its body has the ID (deep in a 14k-char
   page, past MiniLM's 256 tokens). Needs chunking and/or hybrid keyword search (below).
+- [x] `extract_relevant_snippet` stopped at the last keyword-matching sentence, so long bodies
+  whose keywords sit in the intro sent the LLM ~500 of 3000 chars (Istio 1.32.0: only the
+  "thanks to contributors" intro, answer said "details not provided"). Now fills the budget.
+- [ ] Answers can be grounded in earlier chat turns but cite unrelated [Source N]: after asking
+  about 1.30.9, "Which release fixed GHSA-r567…?" answered "1.30.9" (from history) citing 1.29.9.
 - [ ] Rerank ~25 candidates with a small CPU cross-encoder (e.g. ms-marco-MiniLM).
 - [x] Prompt: when bodies are thin, summarise what metadata says (versions, dates) instead of refusing.
 
