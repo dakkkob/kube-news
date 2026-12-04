@@ -74,3 +74,36 @@ def test_strip_html_keeps_version_ranges():
 def test_strip_html_still_removes_tags_with_attributes_and_comments():
     result = strip_html('<a href="x">link</a><br/><!-- note --> a < b')
     assert result.split() == ["link", "a", "<", "b"]
+
+
+def test_snippet_short_body_returned_whole():
+    from src.processing.text_cleaner import extract_relevant_snippet
+
+    assert extract_relevant_snippet("Short body.", "anything", max_length=100) == "Short body."
+
+
+def test_snippet_fills_budget_after_keyword_intro():
+    """Keywords only in the intro must not cut off the content that follows it."""
+    from src.processing.text_cleaner import extract_relevant_snippet
+
+    intro = "Announcing Istio 1.32.0. We are pleased to announce Istio 1.32.0."
+    changes = " ".join(f"Feature number {i} adds support for thing {i}." for i in range(40))
+    body = f"{intro} {changes}"
+
+    snippet = extract_relevant_snippet(body, "What changed in Istio 1.32.0?", max_length=600)
+    assert snippet.startswith("Announcing Istio 1.32.0.")
+    assert "Feature number 0 adds" in snippet
+    assert len(snippet) > 500  # budget used, not just the 2 matching sentences
+    assert len(snippet) <= 600
+
+
+def test_snippet_keeps_best_window_and_fills_backwards_at_end():
+    from src.processing.text_cleaner import extract_relevant_snippet
+
+    filler = " ".join(f"Unrelated sentence {i} about nothing." for i in range(60))
+    body = f"{filler} The GHSA-r567 advisory fixes an istiod crash."
+
+    snippet = extract_relevant_snippet(body, "GHSA-r567 istiod crash", max_length=400)
+    assert snippet.endswith("The GHSA-r567 advisory fixes an istiod crash.")
+    assert len(snippet) > 300
+    assert len(snippet) <= 400

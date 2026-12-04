@@ -133,6 +133,17 @@ def extract_relevant_snippet(body: str, query: str, max_length: int = 1500) -> s
     if best_score == 0:
         return cleaned[:max_length]
 
+    # The best window ends at its last matching sentence; fill the rest of the budget with
+    # the text that follows (then precedes) it. Otherwise a body whose keywords all sit in
+    # the intro ("Announcing Istio 1.32.0 ...") loses the actual list of changes after it.
+    length = sum(len(s) for s in sentences[best_start:best_end]) + (best_end - best_start - 1)
+    while best_end < len(sentences) and length + 1 + len(sentences[best_end]) <= max_length:
+        length += 1 + len(sentences[best_end])
+        best_end += 1
+    while best_start > 0 and length + 1 + len(sentences[best_start - 1]) <= max_length:
+        best_start -= 1
+        length += 1 + len(sentences[best_start])
+
     return " ".join(sentences[best_start:best_end])[:max_length]
 
 
