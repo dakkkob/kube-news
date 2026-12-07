@@ -37,8 +37,14 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.
 - [ ] Nearly all Istio releases are labelled `security` (confidence 0.3–0.5), even link-only
   pre-releases and the 1.32.0 feature release. Part of the label-skew problem above.
-- [ ] **Retrain loop never fired.** Only one (manual) retrain since April 2026. Run drift-check by
-  hand to check whether thresholds are too loose or the GitHub dispatch fails silently.
+- [x] ~~Retrain loop never fired~~: it did. Drift detection dispatched a retrain on 2026-12-07
+  and the workflow opened PR #12 (classifier v3), but nobody noticed: the bot PR had no
+  assignee or reviewer. The workflow now assigns the repo owner and requests their review.
+- [x] ~~Retrain PRs don't run CI~~: PRs opened by `github-actions[bot]` end in `action_required`.
+  Decided: approving the CI run by hand is fine, as long as the owner is notified (above).
+- [ ] **No quality gate on retraining.** v3 (PR #12) scored accuracy 0.72 / F1 0.71 vs v1's
+  0.85 / 0.83 and still got a PR. Compare against the current model (ideally on the gold eval
+  set) and don't open a PR, or mark it clearly, when the new model is worse.
 
 ## RAG chat
 

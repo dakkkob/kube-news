@@ -54,6 +54,9 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # Assign + request review so the owner gets a notification (bot PRs are silent otherwise)
+          assignees: ${{ github.repository_owner }}
+          reviewers: ${{ github.repository_owner }}
           commit-message: "Update classifier model to v${{ steps.train.outputs.MODEL_VERSION }}"
           branch: retrain/v${{ steps.train.outputs.MODEL_VERSION }}
           title: "Update classifier to v${{ steps.train.outputs.MODEL_VERSION }}"
