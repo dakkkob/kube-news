@@ -102,11 +102,11 @@ def find_release_notes_url(body: str | None) -> str | None:
         if _NOTES_LABEL_RE.search(label) and not _UNFOLLOWED_HOSTS_RE.match(url):
             return url
     # Changelog section links, labelled or bare (older Trivy bodies: "## Changelog\n<url>").
-    urls = [url for _, url in links] + _BARE_URL_RE.findall(_MD_LINK_RE.sub("", body))
-    for url in urls:
-        url = url.rstrip(".,;)>")
-        if _GITHUB_MD_SECTION_RE.match(url):
-            return url
+    bare_urls: list[str] = _BARE_URL_RE.findall(_MD_LINK_RE.sub("", body))
+    for candidate in [url for _, url in links] + bare_urls:
+        candidate = candidate.rstrip(".,;)>")
+        if _GITHUB_MD_SECTION_RE.match(candidate):
+            return candidate
     return None
 
 
@@ -216,7 +216,8 @@ def markdown_section(markdown: str, anchor: str) -> str:
     """
     anchor = anchor.lower()
     lines = markdown.splitlines()
-    start = level = None
+    start: int | None = None
+    level = 0
     for i, line in enumerate(lines):
         m = _MD_HEADING_RE.match(line)
         if not m:
