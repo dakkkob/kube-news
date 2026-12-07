@@ -44,9 +44,12 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   assignee or reviewer. The workflow now assigns the repo owner and requests their review.
 - [x] ~~Retrain PRs don't run CI~~: PRs opened by `github-actions[bot]` end in `action_required`.
   Decided: approving the CI run by hand is fine, as long as the owner is notified (above).
-- [ ] **No quality gate on retraining.** v3 (PR #12) scored accuracy 0.72 / F1 0.71 vs v1's
-  0.85 / 0.83 and still got a PR. Compare against the current model (ideally on the gold eval
-  set) and don't open a PR, or mark it clearly, when the new model is worse.
+- [ ] **No quality gate on retraining.** Retrains v2 (Apr) and v3 (Dec) both opened PRs (closed).
+  Their metrics aren't comparable with v1's: each run evaluates on its own random 20% split of
+  the stored labels, which since v1 are mostly v1's own predictions, and DynamoDB doesn't record
+  which model labelled an item. So a gate on stored labels would always favour the current model.
+  Needs a fixed reference set neither model labelled: the gold set (below), or zero-shot labels
+  of a fixed sample as a stopgap. Then evaluate current vs new on it, and skip the PR if worse.
 
 ## RAG chat
 
@@ -97,10 +100,12 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [ ] CI runs Python 3.11 while local dev runs 3.14+. Pick one target or test both.
 - [x] `test_mlflow_tracker` no longer depends on the real MLflow env vars.
 - [x] Sidebar shows the deployed commit (`src/version.py`), so a stale Streamlit app is obvious.
-- [ ] Qdrant client 1.20 vs server 1.17 compatibility warning. Pin the client to 1.17.x/1.18.x.
-- [ ] EC2 never updates its code (repo cloned once by user_data). Add
-  `ExecStartPre=/usr/bin/git -C /home/kubenews/app pull --ff-only` (+ `pip install -e '.[ml]'`
-  when deps change) to `prefect-worker.service`, so merges deploy on the next scheduled boot.
+- [x] ~~Qdrant client 1.20 vs server 1.17 compatibility warning~~: Qdrant Cloud upgraded the
+  server to 1.20.3 (checked 2026-12-07), the warning is gone. Don't pin the client.
+- [x] EC2 never updated its code (repo cloned once by user_data). `prefect-worker.service` now
+  runs `infra/ec2/update_app.sh` before start (`git pull --ff-only`, `pip install` only when
+  `pyproject.toml` changed), so merges deploy on the next scheduled boot. Existing instance:
+  one-time drop-in, see setup.md "Deploying code changes".
 - [ ] Streamlit Cloud doesn't reload `src/` modules on redeploy (only files under `app/`), so
   after merging changes to `src/` the app must be rebooted ("Manage app" → Reboot) to pick
   them up. Document it in setup.md, or automate the reboot.

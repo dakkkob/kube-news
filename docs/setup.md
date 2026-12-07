@@ -235,6 +235,33 @@ sudo systemctl status prefect-worker
 sudo cat /var/log/kube-news-setup.log
 ```
 
+### Deploying code changes
+
+Merged code deploys itself: before the worker starts, `infra/ec2/update_app.sh` runs
+`git pull --ff-only` (and `pip install -e '.[ml]'` if `pyproject.toml` changed). The instance
+boots on schedule, so a merge goes live on the next Mon/Wed/Fri run. A failed pull is logged
+and the worker starts on the old code. Check what happened:
+
+```bash
+journalctl -u prefect-worker -b | grep update_app
+```
+
+To deploy right away while the instance is running: `sudo systemctl restart prefect-worker`.
+
+Instances created before this hook existed need it added once (user data only runs at creation):
+
+```bash
+sudo -u kubenews git -C /home/kubenews/app pull --ff-only
+sudo mkdir -p /etc/systemd/system/prefect-worker.service.d
+sudo tee /etc/systemd/system/prefect-worker.service.d/update.conf << 'EOF'
+[Service]
+ExecStartPre=-/bin/bash /home/kubenews/app/infra/ec2/update_app.sh
+TimeoutStartSec=900
+EOF
+sudo systemctl daemon-reload && sudo systemctl restart prefect-worker
+journalctl -u prefect-worker -b | grep update_app
+```
+
 ### Rotating the GitHub token
 
 The fine-grained PAT expires (90 days by default) and GitHub emails a warning 7 days out. Expiry is
