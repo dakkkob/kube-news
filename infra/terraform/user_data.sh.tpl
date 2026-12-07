@@ -73,6 +73,9 @@ Type=simple
 User=kubenews
 WorkingDirectory=/home/kubenews/app
 EnvironmentFile=/home/kubenews/app/.env
+# Deploy merged code on every start ("-": a failed update never blocks the worker)
+ExecStartPre=-/bin/bash /home/kubenews/app/infra/ec2/update_app.sh
+TimeoutStartSec=900
 ExecStart=/home/kubenews/app/.venv/bin/python /home/kubenews/app/flows/serve_all.py
 Restart=always
 RestartSec=10
