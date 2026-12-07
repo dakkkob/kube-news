@@ -243,7 +243,7 @@ boots on schedule, so a merge goes live on the next Mon/Wed/Fri run. A failed pu
 and the worker starts on the old code. Check what happened:
 
 ```bash
-journalctl -u prefect-worker -b | grep update_app
+sudo journalctl -u prefect-worker -b | grep update_app
 ```
 
 To deploy right away while the instance is running: `sudo systemctl restart prefect-worker`.
@@ -259,7 +259,7 @@ ExecStartPre=-/bin/bash /home/kubenews/app/infra/ec2/update_app.sh
 TimeoutStartSec=900
 EOF
 sudo systemctl daemon-reload && sudo systemctl restart prefect-worker
-journalctl -u prefect-worker -b | grep update_app
+sudo journalctl -u prefect-worker -b | grep update_app
 ```
 
 ### Rotating the GitHub token
