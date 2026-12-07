@@ -98,6 +98,17 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
   (was 8/12) across 6 question types.
 - [ ] Rerank ~25 candidates with a small CPU cross-encoder (e.g. ms-marco-MiniLM).
 - [x] Prompt: when bodies are thin, summarise what metadata says (versions, dates) instead of refusing.
+- [ ] **No current date in the prompt.** "Gateway API vs Ingress?" (2026-12-07) called the
+  Ingress-NGINX retirement "scheduled for March 2026" / "impending", repeating a Nov 2025 post,
+  though it happened 9 months earlier (the CVE answer even says maintenance ended in March 2026).
+  Add today's date and ask the model to place dated events relative to it. Easy.
+- [ ] "What's new in Istio?" returned only three 2026-12-02 patch releases (+ the 1.30 EOL post),
+  not the 1.32.0 feature release (2026-11-09): the date-heavy ranking for "latest" questions
+  lets near-identical newer patches push it out of the top 5. Prefer the newest minor (x.y.0)
+  release / its release notes for "what's new" questions, or collapse same-day patch releases.
+- [ ] "What's deprecated in Kubernetes 1.35?" is built mainly on the v1.35 *Sneak Peek* preview;
+  the official release post (Timbernetes) was retrieved as Source 5 but never cited. Prefer
+  the release announcement over the sneak peek for released versions (rank or prompt).
 
 ## Housekeeping
 
