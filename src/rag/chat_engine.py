@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -34,7 +35,18 @@ Only mention how old the sources are if the context includes a "Freshness note".
 - Be concise but thorough.\
 """
 
+# Placed right before the question: a rule in the system prompt loses against an earlier
+# answer that already states the fact (the model copies it and cites an unrelated source).
+HISTORY_REMINDER = (
+    "Earlier messages are only for understanding what the question refers to. Answer from "
+    "the Context above and cite only its numbered sources. If the Context doesn't support a "
+    "fact from an earlier answer, don't cite a source for it: say it was mentioned earlier "
+    "but isn't in the sources found for this question."
+)
+
 MAX_CONTEXT_CHARS = 12000
+# "[Source 2]", "[Sources 1, 3]", "[Source 1, Source 4]" (with the preceding space)
+_SOURCE_REF_RE = re.compile(r"\s?\[Sources?\s+\d+(?:\s*(?:,|and)\s*(?:Source\s+)?\d+)*\]")
 STALE_AFTER = timedelta(days=90)
 
 
@@ -122,6 +134,20 @@ def _sources(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def _sanitize_history(history: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Drop [Source N] markers from earlier answers.
+
+    They refer to that turn's source list; left in, the model reuses them for facts from
+    the earlier answer and they end up pointing at unrelated sources of the current turn.
+    """
+    return [
+        {**msg, "content": _SOURCE_REF_RE.sub("", msg["content"])}
+        if msg.get("role") == "assistant"
+        else msg
+        for msg in history
+    ]
+
+
 def chat_stream(
     query: str,
     top_k: int = 5,
@@ -138,10 +164,12 @@ def chat_stream(
 
     messages: list[dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
     if conversation_history:
-        messages.extend(conversation_history)
+        messages.extend(_sanitize_history(conversation_history))
     user_message = f"Context:\n{context}\n\n"
     if note:
         user_message += f"{note}\n\n"
+    if conversation_history:
+        user_message += f"{HISTORY_REMINDER}\n\n"
     user_message += f"Question: {query}"
     messages.append({"role": "user", "content": user_message})
 
