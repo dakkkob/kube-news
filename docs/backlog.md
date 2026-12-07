@@ -88,8 +88,13 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
 - [x] `extract_relevant_snippet` stopped at the last keyword-matching sentence, so long bodies
   whose keywords sit in the intro sent the LLM ~500 of 3000 chars (Istio 1.32.0: only the
   "thanks to contributors" intro, answer said "details not provided"). Now fills the budget.
-- [ ] Answers can be grounded in earlier chat turns but cite unrelated [Source N]: after asking
-  about 1.30.9, "Which release fixed GHSA-r567…?" answered "1.30.9" (from history) citing 1.29.9.
+- [x] Answers grounded in earlier chat turns cited unrelated [Source N]: after asking about
+  1.30.9, "Which release fixed GHSA-r567…?" answered "1.30.9" (from history) citing 1.29.9.
+  Earlier answers now go back without their [Source N] markers, and a reminder right before the
+  question says to cite only the current sources (a system-prompt rule alone didn't work).
+  The fact from history is still repeated, just no longer attributed to a current source.
+- [ ] List-style answers ("latest Trivy releases") give versions + links but no [Source N]
+  citations at all, even without history.
 - [ ] Rerank ~25 candidates with a small CPU cross-encoder (e.g. ms-marco-MiniLM).
 - [x] Prompt: when bodies are thin, summarise what metadata says (versions, dates) instead of refusing.
 

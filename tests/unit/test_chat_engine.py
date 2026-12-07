@@ -68,3 +68,39 @@ def test_freshness_note_reaches_the_prompt():
         chat_engine.chat("Latest CVEs")
     user_msg = client.chat.completions.create.call_args.kwargs["messages"][-1]["content"]
     assert "Freshness note" in user_msg
+
+
+def test_sanitize_history_drops_old_source_refs():
+    history = [
+        {"role": "user", "content": "What changed in [Source 1]?"},  # user text untouched
+        {
+            "role": "assistant",
+            "content": (
+                "Istio 1.30.9 fixed GHSA-r567 [Source 1]. See also [Sources 2, 3] "
+                "and [Source 1, Source 4]. Not a ref: [Artifacts]."
+            ),
+        },
+    ]
+    cleaned = chat_engine._sanitize_history(history)
+    assert cleaned[0] == history[0]
+    assert cleaned[1]["content"] == (
+        "Istio 1.30.9 fixed GHSA-r567. See also and. Not a ref: [Artifacts]."
+    )
+    assert history[1]["content"].endswith("[Artifacts].")  # input not mutated
+
+
+def test_history_reaches_the_prompt_without_source_refs():
+    client = MagicMock()
+    client.chat.completions.create.return_value = iter([])
+    history = [
+        {"role": "user", "content": "What changed in Istio 1.30.9?"},
+        {"role": "assistant", "content": "It fixed GHSA-r567 [Source 2]."},
+    ]
+    with (
+        patch.object(chat_engine, "retrieve", return_value=[_result(10)]),
+        patch.object(chat_engine, "OpenAI", return_value=client),
+    ):
+        chat_engine.chat("Which release fixed GHSA-r567?", conversation_history=history)
+    messages = client.chat.completions.create.call_args.kwargs["messages"]
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+    assert messages[2]["content"] == "It fixed GHSA-r567."
