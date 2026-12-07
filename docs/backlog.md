@@ -93,8 +93,9 @@ Retrieval is the bottleneck, not the LLM. Measured by `scripts/eval_rag.py` (que
   Earlier answers now go back without their [Source N] markers, and a reminder right before the
   question says to cite only the current sources (a system-prompt rule alone didn't work).
   The fact from history is still repeated, just no longer attributed to a current source.
-- [ ] List-style answers ("latest Trivy releases") give versions + links but no [Source N]
-  citations at all, even without history.
+- [x] List-style answers ("latest Trivy / Istio releases") had no [Source N] citations: the
+  prompt's own example for release lists had none. Example now cites; 18/18 answers cite
+  (was 8/12) across 6 question types.
 - [ ] Rerank ~25 candidates with a small CPU cross-encoder (e.g. ms-marco-MiniLM).
 - [x] Prompt: when bodies are thin, summarise what metadata says (versions, dates) instead of refusing.
 
