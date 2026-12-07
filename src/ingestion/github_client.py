@@ -27,9 +27,16 @@ MAX_NOTES_CHARS = 20_000  # cap fetched text (S3 body / RAG context, not the emb
 _MD_LINK_RE = re.compile(r"\[([^\]]*)\]\((https?://[^)\s]+)\)")
 _BARE_URL_RE = re.compile(r"https?://\S+")
 _NOTES_LABEL_RE = re.compile(r"release\s*notes|changelog|change\s*log|announc", re.IGNORECASE)
-# github.com pages (CHANGELOG.md#anchor, discussions) are whole-file / JS-heavy: the anchored
-# section can't be cut out of the HTML, so those links are not followed.
+# github.com pages (discussions, rendered files) are JS-heavy / whole-file, so they are not
+# followed as HTML. The exception is a link to a section of a Markdown file in a repo (e.g.
+# Trivy: ".../blob/v0.77.0/CHANGELOG.md#0770-2026-12-01"): the raw file is fetched instead and
+# the anchored section cut out.
 _UNFOLLOWED_HOSTS_RE = re.compile(r"^https?://(www\.)?github\.com/", re.IGNORECASE)
+_GITHUB_MD_SECTION_RE = re.compile(
+    r"^https?://(?:www\.)?github\.com/([^/]+)/([^/]+)/blob/([^#?]+\.md)#([^\s#]+)$",
+    re.IGNORECASE,
+)
+_MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
 def _headers() -> dict[str, str]:
@@ -86,13 +93,19 @@ def find_release_notes_url(body: str | None) -> str | None:
     if not body or len(body) > LINK_ONLY_MAX_BODY_LEN:
         return None
     links: list[tuple[str, str]] = _MD_LINK_RE.findall(body)
-    if not links:
+    if not links and not _BARE_URL_RE.search(body):
         return None
     rest = _BARE_URL_RE.sub("", _MD_LINK_RE.sub("", body))
     if len(re.findall(r"\w", rest)) > LINK_ONLY_MAX_TEXT_CHARS:
         return None
     for label, url in links:
         if _NOTES_LABEL_RE.search(label) and not _UNFOLLOWED_HOSTS_RE.match(url):
+            return url
+    # Changelog section links, labelled or bare (older Trivy bodies: "## Changelog\n<url>").
+    urls = [url for _, url in links] + _BARE_URL_RE.findall(_MD_LINK_RE.sub("", body))
+    for url in urls:
+        url = url.rstrip(".,;)>")
+        if _GITHUB_MD_SECTION_RE.match(url):
             return url
     return None
 
@@ -188,8 +201,59 @@ def html_to_text(html_text: str) -> str:
     return ""
 
 
+def _github_heading_slug(heading: str) -> str:
+    """GitHub's anchor for a heading: "[0.77.0](...) (2026-12-01)" -> "0770-2026-12-01"."""
+    text = _MD_LINK_RE.sub(r"\1", heading).strip().lower()
+    text = re.sub(r"[^\w\- ]", "", text)
+    return text.replace(" ", "-")
+
+
+def markdown_section(markdown: str, anchor: str) -> str:
+    """Return the section under the heading whose GitHub anchor is ``anchor`` ("" if absent).
+
+    The section runs until the next heading of the same or a higher level. Links are reduced
+    to their labels (changelog lines carry PR / commit URLs that add nothing for RAG).
+    """
+    anchor = anchor.lower()
+    lines = markdown.splitlines()
+    start = level = None
+    for i, line in enumerate(lines):
+        m = _MD_HEADING_RE.match(line)
+        if not m:
+            continue
+        if start is None:
+            if _github_heading_slug(m.group(2)) == anchor:
+                start, level = i, len(m.group(1))
+        elif len(m.group(1)) <= level:
+            lines = lines[start:i]
+            break
+    else:
+        if start is None:
+            return ""
+        lines = lines[start:]
+    section = _MD_LINK_RE.sub(r"\1", "\n".join(lines))
+    return re.sub(r"\n{3,}", "\n\n", section).strip()
+
+
+def _fetch_github_md_section(owner: str, repo: str, path: str, anchor: str) -> str:
+    raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{path}"
+    try:
+        with httpx.Client(timeout=TIMEOUT, follow_redirects=True) as client:
+            response = client.get(raw_url)
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        logger.warning("Could not fetch %s: %s", raw_url, exc)
+        return ""
+    section = markdown_section(response.text, anchor)
+    if not section:
+        logger.warning("Section #%s not found in %s", anchor, raw_url)
+    return section
+
+
 def fetch_release_notes(url: str) -> str:
     """Fetch a release-notes page and return its main text ("" on any failure)."""
+    if m := _GITHUB_MD_SECTION_RE.match(url):
+        return _fetch_github_md_section(*m.groups())[:MAX_NOTES_CHARS]
     try:
         with httpx.Client(timeout=TIMEOUT, follow_redirects=True) as client:
             response = client.get(url)

@@ -14,9 +14,11 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   got nothing useful. Ingestion now follows a "Release Notes" / "Changelog" link when the body
   is only links, and stores the page's main text (`body_source_url` records the source).
   Existing items (57 Istio releases): `scripts/backfill_link_only_releases.py`.
-- [ ] Trivy releases link to `github.com/.../CHANGELOG.md#<version>` and a Discussion. Not
-  followed (the page is the whole changelog); fetch the raw CHANGELOG.md and cut the anchored
-  section instead. Kyverno / Falco release candidates have empty bodies (nothing to follow).
+- [x] Trivy releases link to `github.com/.../CHANGELOG.md#<version>` (Markdown link or bare
+  URL). Ingestion now fetches the raw file from raw.githubusercontent.com and keeps only the
+  anchored version's section (links reduced to labels). Existing items (8 Trivy releases):
+  `scripts/backfill_link_only_releases.py`. Kyverno / Falco release candidates have empty
+  bodies (nothing to follow).
 - [x] **Pre-labelled items were never embedded.** CVE items are labelled `security` at ingestion,
   and process-and-embed only picked up unlabelled items, so 6 CVEs (incl. all Aug–Nov 2026 ones)
   never reached Qdrant. Now tracked via `embedded_at`; backfilled (`scripts/backfill_embedded_at.py`).
