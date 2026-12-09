@@ -44,7 +44,14 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   assignee or reviewer. The workflow now assigns the repo owner and requests their review.
 - [x] ~~Retrain PRs don't run CI~~: PRs opened by `github-actions[bot]` end in `action_required`.
   Decided: approving the CI run by hand is fine, as long as the owner is notified (above).
-- [ ] **No quality gate on retraining.** Retrains v2 (Apr) and v3 (Dec) both opened PRs (closed).
+- [ ] **⚠ Re-enable the Retrain Classifier workflow** once the approval-gate PR is merged:
+  `gh workflow enable "Retrain Classifier"`. Disabled on 2026-12-09 after a drift-triggered
+  retrain ran without approval and failed (OIDC credentials expired mid-run: training takes
+  ~67 min, the session lasts 1 h). While disabled, drift dispatches are silently dropped.
+- [x] ~~Retrains run without approval~~: the job now uses the `retrain` environment (owner as
+  required reviewer), refreshes AWS credentials before uploading, and opens an issue on failure.
+- [ ] **No quality gate on retraining.** (Partial: retrain PRs now show the current model's
+  metrics and per-class report on the same split, for review. Not an automatic gate, see below.) Retrains v2 (Apr) and v3 (Dec) both opened PRs (closed).
   Their metrics aren't comparable with v1's: each run evaluates on its own random 20% split of
   the stored labels, which since v1 are mostly v1's own predictions, and DynamoDB doesn't record
   which model labelled an item. So a gate on stored labels would always favour the current model.
