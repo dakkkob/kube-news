@@ -30,8 +30,22 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 
 ## Classifier / MLOps loop
 
-- [ ] **Self-training loop.** `train.py` trains on labels stored in DynamoDB, which since v1 come
-  from v1 itself. Store `model_version` on each item and train only on zero-shot or gold labels.
+- [ ] **⚠ NEXT: v1 collapsed onto `security`; deprecation flagging dead since 2026-03-31.**
+  Audit 2026-12-09 (v1 run locally over all 1952 stored items):
+  - v1 predicts `security` 87%, `eol` 10%, `feature` 3%; never `release`, `blog`, `deprecation`.
+    `is_deprecation` = label == `deprecation` (`flows/process_and_embed.py`), so no classified
+    item has been flagged as a deprecation since v1 went live (only EOL items, flagged at ingestion).
+  - Stored labels: items fetched before 2026-03-31 (1137, 58%) carry zero-shot BART labels from
+    `reclassify_all.py` (v1 agrees on 35%); items since (807) carry v1's own labels (100% agree).
+    Training/production input text is identical, so that is not the cause.
+  - v4 (PR #21, trained on that mix) merged 2026-12-09: better than v1 overall, still 0 on `deprecation`.
+  Next steps:
+  1. Relabel items fetched since 2026-03-31 with zero-shot BART (`scripts/reclassify_all.py`
+     on EC2, restricted to those items).
+  2. **Self-training loop:** `train.py` must train only on zero-shot / ingestion labels. Store
+     `model_version` (or `label_source`) on each item so the model's own predictions are excluded.
+  3. Retrain (workflow now requires approval), check `deprecation` per-class results.
+  4. Consider a keyword rule for `deprecation` (see Label skew below), since it's rare (1.3%).
 - [ ] **Gold eval set.** Hand-label ~150–200 items as a fixed classifier test set, so metrics
   measure real accuracy instead of agreement with silver labels.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
@@ -44,14 +58,14 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   assignee or reviewer. The workflow now assigns the repo owner and requests their review.
 - [x] ~~Retrain PRs don't run CI~~: PRs opened by `github-actions[bot]` end in `action_required`.
   Decided: approving the CI run by hand is fine, as long as the owner is notified (above).
-- [ ] **⚠ Re-enable the Retrain Classifier workflow** once the approval-gate PR is merged:
-  `gh workflow enable "Retrain Classifier"`. Disabled on 2026-12-09 after a drift-triggered
-  retrain ran without approval and failed (OIDC credentials expired mid-run: training takes
-  ~67 min, the session lasts 1 h). While disabled, drift dispatches are silently dropped.
+- [x] ~~Retrain Classifier workflow disabled~~ 2026-12-09 after an unapproved retrain failed
+  (OIDC creds expired mid-run); re-enabled after PR #20 merged and a test run passed.
 - [x] ~~Retrains run without approval~~: the job now uses the `retrain` environment (owner as
   required reviewer), refreshes AWS credentials before uploading, and opens an issue on failure.
 - [ ] **No quality gate on retraining.** (Partial: retrain PRs now show the current model's
-  metrics and per-class report on the same split, for review. Not an automatic gate, see below.) Retrains v2 (Apr) and v3 (Dec) both opened PRs (closed).
+  metrics and per-class report on the same split, for review. Not an automatic gate, see below.
+  Note: the premise below that stored labels are "mostly the current model's" was wrong, see
+  the v1 audit above; the retrain PR body repeats that caveat and should be corrected.) Retrains v2 (Apr) and v3 (Dec) both opened PRs (closed).
   Their metrics aren't comparable with v1's: each run evaluates on its own random 20% split of
   the stored labels, which since v1 are mostly v1's own predictions, and DynamoDB doesn't record
   which model labelled an item. So a gate on stored labels would always favour the current model.
