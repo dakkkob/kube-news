@@ -4,12 +4,17 @@ Designed to run on GitHub Actions (7 GB RAM).  Reads training data from
 DynamoDB + S3, trains a DistilBERT sequence classifier, evaluates, logs
 metrics to MLflow (Databricks Free), and uploads the model to S3.
 
-Usage:
-    python models/classifier/train.py
+Two stages, so the AWS credentials used for the upload are fresh (the GitHub
+OIDC session expires after 1 hour, and training alone takes longer):
+
+    python models/classifier/train.py train     # train + evaluate, save locally
+    python models/classifier/train.py publish   # upload to S3, update CURRENT_MODEL
+    python models/classifier/train.py           # both
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
@@ -37,6 +42,7 @@ from src.config import (
     MLFLOW_TRACKING_URI,
     S3_BUCKET,
 )
+from src.processing.model_loader import ensure_model_downloaded
 from src.processing.text_cleaner import build_document
 from src.storage.dynamodb_client import query_classified_items
 from src.storage.s3_client import get_item
@@ -51,6 +57,11 @@ MIN_SAMPLES = 100
 LABEL_NAMES = ["deprecation", "security", "feature", "release", "blog", "eol"]
 LABEL2ID = {name: i for i, name in enumerate(LABEL_NAMES)}
 ID2LABEL = {i: name for i, name in enumerate(LABEL_NAMES)}
+
+OUTPUT_DIR = os.environ.get("CLASSIFIER_OUTPUT_DIR", "/tmp/kube-news-classifier-output")
+MODEL_DIR = f"{OUTPUT_DIR}/best_model"
+CANDIDATE_FILE = f"{OUTPUT_DIR}/candidate.json"
+REPORT_FILE = f"{OUTPUT_DIR}/report.md"
 
 
 # ---------------------------------------------------------------------------
@@ -156,8 +167,35 @@ def _upload_model_to_s3(local_dir: str, version: int) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _github_output(**values: object) -> None:
+    """Expose values to later workflow steps (no-op outside GitHub Actions)."""
+    github_output = os.environ.get("GITHUB_OUTPUT", "")
+    if github_output:
+        with open(github_output, "a") as f:
+            for key, value in values.items():
+                f.write(f"{key}={value}\n")
+
+
+def _load_current_model() -> tuple[str, AutoModelForSequenceClassification] | None:
+    """Download the production model (CURRENT_MODEL) for a side-by-side comparison.
+
+    Done before training, while the AWS credentials are still valid.
+    """
+    local_dir = ensure_model_downloaded()
+    if not local_dir:
+        logger.warning("Current model unavailable; PR will have no comparison")
+        return None
+    model = AutoModelForSequenceClassification.from_pretrained(local_dir)
+    if model.config.label2id != LABEL2ID:
+        logger.warning(
+            "Current model has different labels %s; skipping comparison", model.config.label2id
+        )
+        return None
+    return Path(local_dir).name, model
+
+
 def train() -> None:
-    """Run the full training pipeline."""
+    """Train and evaluate a candidate model; save it locally (no upload)."""
     texts, labels = _load_training_data()
 
     if len(texts) < MIN_SAMPLES:
@@ -168,6 +206,8 @@ def train() -> None:
             MIN_SAMPLES,
         )
         sys.exit(1)
+
+    current = _load_current_model()
 
     # Label distribution
     label_dist = {name: labels.count(i) for name, i in LABEL2ID.items()}
@@ -208,7 +248,7 @@ def train() -> None:
     )
 
     # Training
-    output_dir = "/tmp/kube-news-classifier-output"
+    output_dir = OUTPUT_DIR
     training_args = TrainingArguments(
         output_dir=output_dir,
         num_train_epochs=5,
@@ -244,31 +284,47 @@ def train() -> None:
     predictions = trainer.predict(val_dataset)
     pred_labels = np.argmax(predictions.predictions, axis=-1)
     report = classification_report(
-        val_labels, pred_labels, labels=list(range(len(LABEL_NAMES))),
-        target_names=LABEL_NAMES, zero_division=0,
+        val_labels,
+        pred_labels,
+        labels=list(range(len(LABEL_NAMES))),
+        target_names=LABEL_NAMES,
+        zero_division=0,
     )
     logger.info("Classification report:\n%s", report)
 
-    # Save model locally
-    save_dir = f"{output_dir}/best_model"
-    trainer.save_model(save_dir)
-    tokenizer.save_pretrained(save_dir)
+    # Same validation split, current production model
+    current_results: dict[str, float] = {}
+    current_report = ""
+    if current:
+        current_name, current_model = current
+        current_trainer = Trainer(
+            model=current_model,
+            args=training_args,
+            eval_dataset=val_dataset,
+            compute_metrics=_compute_metrics,
+        )
+        current_results = current_trainer.evaluate()
+        current_pred = np.argmax(current_trainer.predict(val_dataset).predictions, axis=-1)
+        current_report = classification_report(
+            val_labels,
+            current_pred,
+            labels=list(range(len(LABEL_NAMES))),
+            target_names=LABEL_NAMES,
+            zero_division=0,
+        )
+        logger.info("Current model (%s) on same split: %s", current_name, current_results)
 
-    # Save label mapping
-    with open(f"{save_dir}/label2id.json", "w") as f:
+    # Save model locally
+    trainer.save_model(MODEL_DIR)
+    tokenizer.save_pretrained(MODEL_DIR)
+    with open(f"{MODEL_DIR}/label2id.json", "w") as f:
         json.dump(LABEL2ID, f, indent=2)
 
-    # Upload to S3
-    version = _next_model_version()
-    s3_prefix = _upload_model_to_s3(save_dir, version)
-    logger.info("Model uploaded to s3://%s/%s", S3_BUCKET, s3_prefix)
+    accuracy = eval_results.get("eval_accuracy", 0.0)
+    f1_weighted = eval_results.get("eval_f1_weighted", 0.0)
 
-    # Write CURRENT_MODEL for git commit
-    current_model_path = Path(__file__).parent / "CURRENT_MODEL"
-    current_model_path.write_text(f"s3://{S3_BUCKET}/{s3_prefix}\n")
-    logger.info("Wrote %s", current_model_path)
-
-    # Log to MLflow
+    # Log to MLflow (Databricks token, not AWS, so no expiry issue here)
+    mlflow_run_id = ""
     if MLFLOW_TRACKING_URI:
         try:
             import mlflow
@@ -276,7 +332,8 @@ def train() -> None:
             mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
             mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
 
-            with mlflow.start_run(run_name=f"distilbert-v{version}"):
+            with mlflow.start_run(run_name="distilbert-candidate") as run:
+                mlflow_run_id = run.info.run_id
                 mlflow.log_params(
                     {
                         "model_name": MODEL_NAME,
@@ -291,35 +348,97 @@ def train() -> None:
                 for key, value in eval_results.items():
                     if isinstance(value, (int, float)):
                         mlflow.log_metric(key.replace("eval_", ""), value)
+                for key, value in current_results.items():
+                    if isinstance(value, (int, float)):
+                        mlflow.log_metric("current_" + key.replace("eval_", ""), value)
                 mlflow.set_tag("model_type", "distilbert-finetuned")
-                mlflow.set_tag("model_version", f"v{version}")
-                mlflow.set_tag("s3_path", f"s3://{S3_BUCKET}/{s3_prefix}")
+                mlflow.set_tag("published", "false")
                 mlflow.log_dict(label_dist, "label_distribution.json")
+                mlflow.log_text(report, "classification_report.txt")
 
             logger.info("Logged training run to MLflow")
         except Exception:
             logger.warning("MLflow logging failed", exc_info=True)
 
-    # Export metrics for GitHub Actions
-    accuracy = eval_results.get("eval_accuracy", 0.0)
-    f1_weighted = eval_results.get("eval_f1_weighted", 0.0)
+    with open(CANDIDATE_FILE, "w") as f:
+        json.dump({"mlflow_run_id": mlflow_run_id}, f)
 
-    github_output = os.environ.get("GITHUB_OUTPUT", "")
-    if github_output:
-        with open(github_output, "a") as f:
-            f.write(f"MODEL_VERSION={version}\n")
-            f.write(f"ACCURACY={accuracy:.4f}\n")
-            f.write(f"F1_WEIGHTED={f1_weighted:.4f}\n")
-            f.write(f"NUM_SAMPLES={len(texts)}\n")
+    # Markdown for the PR body
+    lines = [
+        "## Metrics (same validation split)",
+        "| Metric | New | Current |",
+        "|--------|-----|---------|",
+    ]
+    for label, key in [("Accuracy", "eval_accuracy"), ("F1 (weighted)", "eval_f1_weighted")]:
+        cur = f"{current_results[key]:.4f}" if key in current_results else "n/a"
+        lines.append(f"| {label} | {eval_results.get(key, 0.0):.4f} | {cur} |")
+    lines += [
+        f"| Training samples | {len(texts)} | |",
+        "",
+        "> Stored labels are mostly the current model's own predictions, so this comparison",
+        "> favours the current model. Check per-class results, especially `deprecation`.",
+        "",
+        "<details><summary>Per-class report: new</summary>",
+        "",
+        f"```\n{report}\n```",
+        "</details>",
+    ]
+    if current_report:
+        lines += [
+            "<details><summary>Per-class report: current</summary>",
+            "",
+            f"```\n{current_report}\n```",
+            "</details>",
+        ]
+    Path(REPORT_FILE).write_text("\n".join(lines) + "\n")
 
+    _github_output(
+        ACCURACY=f"{accuracy:.4f}", F1_WEIGHTED=f"{f1_weighted:.4f}", NUM_SAMPLES=len(texts)
+    )
     logger.info(
-        "Training complete: v%d — accuracy=%.4f, f1=%.4f, samples=%d",
-        version,
-        accuracy,
-        f1_weighted,
-        len(texts),
+        "Training complete: accuracy=%.4f, f1=%.4f, samples=%d", accuracy, f1_weighted, len(texts)
     )
 
 
+def publish() -> None:
+    """Upload the trained model to S3 and point CURRENT_MODEL at it."""
+    if not os.path.exists(f"{MODEL_DIR}/config.json"):
+        logger.error("No trained model at %s; run the train stage first", MODEL_DIR)
+        sys.exit(1)
+
+    version = _next_model_version()
+    s3_prefix = _upload_model_to_s3(MODEL_DIR, version)
+    logger.info("Model uploaded to s3://%s/%s", S3_BUCKET, s3_prefix)
+
+    current_model_path = Path(__file__).parent / "CURRENT_MODEL"
+    current_model_path.write_text(f"s3://{S3_BUCKET}/{s3_prefix}\n")
+    logger.info("Wrote %s", current_model_path)
+
+    run_id = ""
+    if os.path.exists(CANDIDATE_FILE):
+        run_id = json.loads(Path(CANDIDATE_FILE).read_text()).get("mlflow_run_id", "")
+    if MLFLOW_TRACKING_URI and run_id:
+        try:
+            import mlflow
+
+            mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+            client = mlflow.MlflowClient()
+            client.set_tag(run_id, "mlflow.runName", f"distilbert-v{version}")
+            client.set_tag(run_id, "model_version", f"v{version}")
+            client.set_tag(run_id, "s3_path", f"s3://{S3_BUCKET}/{s3_prefix}")
+            client.set_tag(run_id, "published", "true")
+        except Exception:
+            logger.warning("MLflow tagging failed", exc_info=True)
+
+    _github_output(MODEL_VERSION=version)
+    logger.info("Published v%d", version)
+
+
 if __name__ == "__main__":
-    train()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("stage", nargs="?", choices=["train", "publish", "all"], default="all")
+    stage = parser.parse_args().stage
+    if stage in ("train", "all"):
+        train()
+    if stage in ("publish", "all"):
+        publish()

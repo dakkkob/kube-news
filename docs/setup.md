@@ -357,10 +357,23 @@ The retraining workflow triggers automatically when drift is detected, or manual
    - `MLFLOW_EXPERIMENT_NAME` — `/Users/<your-login-email>/kube-news-classifier`
    - `DATABRICKS_HOST` — your workspace URL
    - `DATABRICKS_TOKEN` — your Databricks personal access token
-3. **Manual trigger:** `gh workflow run retrain-classifier.yml`
-4. **Automated trigger:** The drift-check flow sends a `repository_dispatch` event when drift is detected
+3. **Approval gate:** Settings → Environments → create **`retrain`** with yourself as a
+   **required reviewer** (leave "Prevent self-review" off: the drift dispatch is sent with your
+   token, so the run counts as yours). Or:
+   ```bash
+   ID=$(gh api users/<you> -q .id)
+   echo "{\"reviewers\":[{\"type\":\"User\",\"id\":$ID}]}" | \
+     gh api -X PUT repos/<you>/kube-news/environments/retrain --input -
+   ```
+4. **Manual trigger:** `gh workflow run retrain-classifier.yml`
+5. **Automated trigger:** The drift-check flow sends a `repository_dispatch` event when drift is detected
 
-The workflow trains a DistilBERT classifier on silver labels, uploads to S3, and opens a PR with metrics. Merge the PR to promote the model.
+Every run waits for your approval (GitHub emails you; approve under Actions → the run →
+**Review deployments**). Ignored runs expire after 30 days. The workflow then trains DistilBERT
+on silver labels (~70 min), evaluates the current model on the same split, logs in to AWS
+again (the OIDC session lasts 1 hour), uploads to S3, and opens a PR assigned to you with both
+models' metrics. Merge the PR to promote the model, close it to discard. If any step fails,
+it opens an issue assigned to you.
 
 ---
 

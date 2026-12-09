@@ -14,10 +14,14 @@ permissions:
   id-token: write
   contents: write
   pull-requests: write
+  issues: write
 
 jobs:
   retrain:
     runs-on: ubuntu-latest
+    # Approval gate: the `retrain` environment has the repo owner as required reviewer,
+    # so GitHub emails them and nothing runs until they approve (docs/setup.md §10).
+    environment: retrain
     steps:
       - uses: actions/checkout@v4
 
@@ -48,7 +52,41 @@ jobs:
           MLFLOW_EXPERIMENT_NAME: ${{ secrets.MLFLOW_EXPERIMENT_NAME }}
           DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
-        run: python models/classifier/train.py
+        run: python models/classifier/train.py train
+
+      # The OIDC session lasts 1 hour and training takes longer: log in again for the upload
+      - name: Refresh AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - name: Publish model to S3
+        id: publish
+        env:
+          S3_BUCKET: kube-news-raw
+          AWS_REGION: eu-north-1
+          CLASSIFIER_S3_PREFIX: models/classifier/
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: python models/classifier/train.py publish
+
+      - name: Write PR body
+        env:
+          MODEL_VERSION: ${{ steps.publish.outputs.MODEL_VERSION }}
+          TRIGGER: ${{ github.event_name }}
+        run: |
+          {
+            echo "Automated retraining triggered by: \`$TRIGGER\`"
+            echo
+            cat /tmp/kube-news-classifier-output/report.md
+            echo
+            echo "## What changed"
+            echo "- Fine-tuned DistilBERT on the latest silver labels"
+            echo "- Model uploaded to S3 (\`models/classifier/v$MODEL_VERSION/\`)"
+            echo "- \`CURRENT_MODEL\` points to it: merging this PR promotes the model, closing it discards it"
+          } > /tmp/pr-body.md
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
@@ -57,24 +95,19 @@ jobs:
           # Assign + request review so the owner gets a notification (bot PRs are silent otherwise)
           assignees: ${{ github.repository_owner }}
           reviewers: ${{ github.repository_owner }}
-          commit-message: "Update classifier model to v${{ steps.train.outputs.MODEL_VERSION }}"
-          branch: retrain/v${{ steps.train.outputs.MODEL_VERSION }}
-          title: "Update classifier to v${{ steps.train.outputs.MODEL_VERSION }}"
-          body: |
-            Automated retraining triggered by: `${{ github.event_name }}`
-
-            ## Metrics
-            | Metric | Value |
-            |--------|-------|
-            | Accuracy | ${{ steps.train.outputs.ACCURACY }} |
-            | F1 (weighted) | ${{ steps.train.outputs.F1_WEIGHTED }} |
-            | Training samples | ${{ steps.train.outputs.NUM_SAMPLES }} |
-
-            ## What changed
-            - Fine-tuned DistilBERT on latest silver labels from zero-shot classifier
-            - Model uploaded to S3 (`models/classifier/v${{ steps.train.outputs.MODEL_VERSION }}/`)
-            - `CURRENT_MODEL` file updated with new S3 path
-
-            ---
-            Triggered by drift detection or manual dispatch.
+          commit-message: "Update classifier model to v${{ steps.publish.outputs.MODEL_VERSION }}"
+          branch: retrain/v${{ steps.publish.outputs.MODEL_VERSION }}
+          title: "Update classifier to v${{ steps.publish.outputs.MODEL_VERSION }}"
+          body-path: /tmp/pr-body.md
           add-paths: models/classifier/CURRENT_MODEL
+
+      - name: Open issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --title "Retrain run failed ($(date -u +%Y-%m-%d))" \
+            --assignee "${{ github.repository_owner }}" \
+            --body "The classifier retraining run (trigger: \`${{ github.event_name }}\`) failed. No model was promoted. Logs: $RUN_URL"

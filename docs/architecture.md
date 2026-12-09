@@ -144,13 +144,15 @@
                ▼
   ┌──────────────────────────────────────────┐
   │  Retrain Workflow (GitHub Actions)       │
+  │  0. Wait for owner approval (env gate)   │
   │  1. Fetch silver labels from DynamoDB    │
   │  2. Get full text from S3                │
-  │  3. Fine-tune DistilBERT (5 epochs)     │
-  │  4. Evaluate (accuracy, F1)              │
-  │  5. Upload model to S3 v{N}/             │
-  │  6. Log to MLflow on Databricks          │
+  │  3. Fine-tune DistilBERT (5 epochs)      │
+  │  4. Evaluate new + current model         │
+  │  5. Log to MLflow on Databricks          │
+  │  6. Refresh AWS creds, upload S3 v{N}/   │
   │  7. Open PR with CURRENT_MODEL update    │
+  │  (any failure → issue assigned to owner) │
   └──────────────────────────────────────────┘
                │
                ▼ (human merges PR)
