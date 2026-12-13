@@ -3,6 +3,10 @@
 Only zero-shot and ingestion-time labels are used: items the fine-tuned model
 labelled itself are left out (see src/mlops/label_source.py).
 
+The loss is weighted by inverse class frequency and the best epoch is picked by
+macro F1: `deprecation` is ~2.5% of the data, and with a plain loss the model
+never predicts it (v1-v5).
+
 Designed to run on GitHub Actions (7 GB RAM).  Reads training data from
 DynamoDB + S3, trains a DistilBERT sequence classifier, evaluates, logs
 metrics to MLflow (Databricks Free), and uploads the model to S3.
@@ -28,6 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import numpy as np
+import torch
 from datasets import Dataset
 from sklearn.metrics import accuracy_score, classification_report, f1_score
 from sklearn.model_selection import train_test_split
@@ -128,12 +133,50 @@ def _load_training_data() -> tuple[list[str], list[int]]:
 
 
 def _compute_metrics(eval_pred: tuple) -> dict[str, float]:  # type: ignore[type-arg]
-    """Compute accuracy and weighted F1 for the Trainer."""
+    """Compute accuracy, weighted F1 and macro F1 for the Trainer."""
     logits, label_ids = eval_pred
     predictions = np.argmax(logits, axis=-1)
     acc = accuracy_score(label_ids, predictions)
     f1 = f1_score(label_ids, predictions, average="weighted", zero_division=0)
-    return {"accuracy": float(acc), "f1_weighted": float(f1)}
+    labels = list(range(len(LABEL_NAMES)))
+    f1_macro = f1_score(label_ids, predictions, labels=labels, average="macro", zero_division=0)
+    return {"accuracy": float(acc), "f1_weighted": float(f1), "f1_macro": float(f1_macro)}
+
+
+# ---------------------------------------------------------------------------
+# Class weighting
+# ---------------------------------------------------------------------------
+
+
+def _class_weights(labels: list[int]) -> list[float]:
+    """Balanced inverse-frequency weights: n / (num_classes * count).
+
+    A class absent from the training labels gets weight 1.0.
+    """
+    counts = np.bincount(labels, minlength=len(LABEL_NAMES))
+    total = len(labels)
+    return [float(total / (len(LABEL_NAMES) * count)) if count else 1.0 for count in counts]
+
+
+class WeightedTrainer(Trainer):
+    """Trainer with a class-weighted cross-entropy loss."""
+
+    def __init__(self, *args: object, class_weights: list[float], **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.class_weights = torch.tensor(class_weights, dtype=torch.float)
+
+    def compute_loss(  # type: ignore[override]
+        self,
+        model: torch.nn.Module,
+        inputs: dict[str, torch.Tensor],
+        return_outputs: bool = False,
+        num_items_in_batch: object = None,
+    ) -> torch.Tensor | tuple[torch.Tensor, object]:
+        labels = inputs.pop("labels")
+        outputs = model(**inputs)
+        loss_fn = torch.nn.CrossEntropyLoss(weight=self.class_weights.to(outputs.logits.device))
+        loss = loss_fn(outputs.logits, labels)
+        return (loss, outputs) if return_outputs else loss
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +275,10 @@ def train() -> None:
     )
     logger.info("Train: %d, Val: %d", len(train_texts), len(val_texts))
 
+    class_weights = _class_weights(train_labels)
+    weights_by_name = {name: round(class_weights[i], 3) for name, i in LABEL2ID.items()}
+    logger.info("Class weights: %s", weights_by_name)
+
     # Tokenize
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     train_encodings = tokenizer(train_texts, truncation=True, padding=True, max_length=MAX_LENGTH)
@@ -271,18 +318,19 @@ def train() -> None:
         eval_strategy="epoch",
         save_strategy="epoch",
         load_best_model_at_end=True,
-        metric_for_best_model="f1_weighted",
+        metric_for_best_model="f1_macro",
         greater_is_better=True,
         logging_steps=50,
         report_to="none",  # We log to MLflow manually
     )
 
-    trainer = Trainer(
+    trainer = WeightedTrainer(
         model=model,
         args=training_args,
         train_dataset=train_dataset,
         eval_dataset=val_dataset,
         compute_metrics=_compute_metrics,
+        class_weights=class_weights,
     )
 
     logger.info("Starting training...")
@@ -355,6 +403,8 @@ def train() -> None:
                         "batch_size": 16,
                         "train_samples": len(train_texts),
                         "val_samples": len(val_texts),
+                        "class_weighting": "balanced",
+                        "best_model_metric": "f1_macro",
                     }
                 )
                 for key, value in eval_results.items():
@@ -366,6 +416,7 @@ def train() -> None:
                 mlflow.set_tag("model_type", "distilbert-finetuned")
                 mlflow.set_tag("published", "false")
                 mlflow.log_dict(label_dist, "label_distribution.json")
+                mlflow.log_dict(weights_by_name, "class_weights.json")
                 mlflow.log_text(report, "classification_report.txt")
 
             logger.info("Logged training run to MLflow")
@@ -381,7 +432,11 @@ def train() -> None:
         "| Metric | New | Current |",
         "|--------|-----|---------|",
     ]
-    for label, key in [("Accuracy", "eval_accuracy"), ("F1 (weighted)", "eval_f1_weighted")]:
+    for label, key in [
+        ("Accuracy", "eval_accuracy"),
+        ("F1 (weighted)", "eval_f1_weighted"),
+        ("F1 (macro)", "eval_f1_macro"),
+    ]:
         cur = f"{current_results[key]:.4f}" if key in current_results else "n/a"
         lines.append(f"| {label} | {eval_results.get(key, 0.0):.4f} | {cur} |")
     lines += [
@@ -389,6 +444,8 @@ def train() -> None:
         "",
         "> Labels are zero-shot / ingestion silver labels (the models' own predictions are",
         "> excluded), not a hand-labelled set. Check per-class results, especially `deprecation`.",
+        "> Trained with class-weighted loss, best epoch by macro F1; class weights:",
+        "> " + ", ".join(f"`{name}` {w}" for name, w in weights_by_name.items()) + ".",
         "",
         "<details><summary>Per-class report: new</summary>",
         "",
