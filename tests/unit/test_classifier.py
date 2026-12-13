@@ -28,6 +28,7 @@ def test_classify_text_deprecation_new_format(mock_post, _mock_local):
     result = classify_text("PodSecurityPolicy is deprecated in Kubernetes 1.25")
     assert result["label"] == "deprecation"
     assert result["confidence"] == 0.85
+    assert result["label_source"] == "zero-shot"
     assert "deprecation" in result["all_scores"]
 
 

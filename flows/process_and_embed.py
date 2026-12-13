@@ -66,7 +66,7 @@ def load_full_items(db_items: list[dict]) -> list[dict]:
 
 @task(retries=2, retry_delay_seconds=60, log_prints=True)
 def classify_items(items: list[dict]) -> list[dict]:
-    """Classify each item using zero-shot BART-MNLI."""
+    """Classify each item (fine-tuned DistilBERT, zero-shot BART-MNLI as fallback)."""
     for item in items:
         if item.get("prelabeled"):
             continue
@@ -79,6 +79,7 @@ def classify_items(items: list[dict]) -> list[dict]:
         result = classify_text(doc)
         item["label"] = result["label"]
         item["confidence"] = result["confidence"]
+        item["label_source"] = result.get("label_source")
 
     to_classify = [i for i in items if not i.get("prelabeled")]
     classified = sum(1 for i in to_classify if i.get("label") not in ("unknown", ""))
@@ -142,6 +143,7 @@ def update_dynamo_labels(items: list[dict]) -> int:
             is_deprecation=is_dep,
             is_security=is_sec,
             entities=entities,
+            label_source=item.get("label_source"),
         )
         mark_embedded(item["item_id"])
         updated += 1

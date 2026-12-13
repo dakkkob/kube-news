@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from src.config import HF_API_TOKEN, USE_LOCAL_CLASSIFIER
+from src.mlops.label_source import ZERO_SHOT, model_label_source
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +36,14 @@ CANDIDATE_LABELS = [
 _local_model: Any = None
 _local_tokenizer: Any = None
 _local_label2id: dict[int, str] | None = None
+_local_label_source = model_label_source("unknown")
 _local_load_attempted = False
 
 
 def _try_load_local_model() -> bool:
     """Attempt to load the fine-tuned DistilBERT model."""
     global _local_model, _local_tokenizer, _local_label2id, _local_load_attempted  # noqa: PLW0603
+    global _local_label_source  # noqa: PLW0603
     _local_load_attempted = True
 
     try:
@@ -64,6 +67,8 @@ def _try_load_local_model() -> bool:
         else:
             _local_label2id = None
 
+        # Model directories are named after the version (e.g. /tmp/kube-news-model/v4)
+        _local_label_source = model_label_source(Path(model_path).name)
         logger.info("Loaded fine-tuned classifier from %s", model_path)
         return True
     except Exception:
@@ -113,6 +118,7 @@ def _classify_local(text: str, threshold: float = 0.3) -> dict[str, Any]:
         "label": top_label,
         "confidence": round(top_score, 4),
         "all_scores": scores_dict,
+        "label_source": _local_label_source,
     }
 
 
@@ -125,7 +131,7 @@ def _classify_zero_shot(text: str, threshold: float = 0.3) -> dict[str, Any]:
     """Classify text using zero-shot BART-MNLI via HuggingFace Inference API."""
     if not HF_API_TOKEN:
         logger.warning("HF_API_TOKEN not set, skipping classification")
-        return {"label": "unknown", "confidence": 0.0, "all_scores": {}}
+        return {"label": "unknown", "confidence": 0.0, "all_scores": {}, "label_source": ZERO_SHOT}
 
     # Truncate to avoid API limits (BART max ~1024 tokens)
     text = text[:1500]
@@ -165,6 +171,7 @@ def _classify_zero_shot(text: str, threshold: float = 0.3) -> dict[str, Any]:
         "label": top_label,
         "confidence": round(top_score, 4),
         "all_scores": {k: round(v, 4) for k, v in all_scores.items()},
+        "label_source": ZERO_SHOT,
     }
 
 
@@ -177,7 +184,8 @@ def classify_text(text: str, threshold: float = 0.3) -> dict[str, Any]:
     """Classify text. Uses fine-tuned model if available, else zero-shot.
 
     Returns:
-        {"label": str, "confidence": float, "all_scores": dict[str, float]}
+        {"label": str, "confidence": float, "all_scores": dict[str, float],
+         "label_source": str}  (see src.mlops.label_source)
     """
     if not text.strip():
         return {"label": "unknown", "confidence": 0.0, "all_scores": {}}
