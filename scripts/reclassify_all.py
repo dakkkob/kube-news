@@ -1,16 +1,20 @@
-"""One-off script: reclassify all items using local zero-shot BART-MNLI.
+"""Reclassify items using local zero-shot BART-MNLI.
 
-Downloads the model once, then classifies every DynamoDB item locally
-(no HF API calls). Updates both DynamoDB labels and Qdrant payloads.
+Downloads the model once, then classifies DynamoDB items locally (no HF API
+calls). Updates both DynamoDB labels (with ``label_source = zero-shot``) and
+Qdrant payloads. Items labelled at ingestion (CVEs, EOL cycles) are kept as is.
 
 Usage on EC2:
     source .venv/bin/activate
     export $(grep -v '^#' .env | xargs)
-    python scripts/reclassify_all.py
+    python scripts/reclassify_all.py                            # every item
+    python scripts/reclassify_all.py --fetched-since 2026-03-31 # only items fetched since
+    python scripts/reclassify_all.py --fetched-since 2026-03-31 --dry-run
 """
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import hashlib
 import logging
@@ -23,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from transformers import pipeline  # noqa: E402
 
+from src.mlops.label_source import INGESTION, ZERO_SHOT, label_source  # noqa: E402
 from src.processing.text_cleaner import build_document  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
     _get_table,
@@ -59,6 +64,17 @@ def _scan_all_items() -> list[dict]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--fetched-since",
+        default="",
+        help="only items with fetched_at >= this ISO date (e.g. 2026-03-31)",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="classify and log, but write nothing"
+    )
+    args = parser.parse_args()
+
     # 1. Load zero-shot model locally
     logger.info("Loading BART-MNLI model (first run downloads ~1.6GB)...")
     classifier = pipeline(
@@ -71,6 +87,11 @@ def main() -> None:
     # 2. Scan all DynamoDB items
     db_items = _scan_all_items()
     logger.info("Found %d items in DynamoDB", len(db_items))
+    if args.fetched_since:
+        db_items = [i for i in db_items if i.get("fetched_at", "") >= args.fetched_since]
+    db_items = [i for i in db_items if not i.get("label") or label_source(i) != INGESTION]
+    logger.info("%d items to reclassify", len(db_items))
+    changes: dict[tuple[str, str], int] = {}
 
     # 3. Try to connect to Qdrant (optional — updates payloads if available)
     qdrant_client = None
@@ -117,27 +138,31 @@ def main() -> None:
 
         is_deprecation = top_label == "deprecation"
         is_security = top_label == "security"
+        change = (db_item.get("label", "") or "-", top_label)
+        changes[change] = changes.get(change, 0) + 1
 
-        # Update DynamoDB
-        update_processing_results(
-            item_id=item_id,
-            label=top_label,
-            confidence=top_score,
-            is_deprecation=is_deprecation,
-            is_security=is_security,
-        )
+        if not args.dry_run:
+            # Update DynamoDB
+            update_processing_results(
+                item_id=item_id,
+                label=top_label,
+                confidence=top_score,
+                is_deprecation=is_deprecation,
+                is_security=is_security,
+                label_source=ZERO_SHOT,
+            )
 
-        # Update Qdrant payload (label only, no re-embedding)
-        if qdrant_client:
-            try:
-                point_id = _qdrant_point_id(item_id)
-                qdrant_client.set_payload(
-                    collection_name=QDRANT_COLLECTION,
-                    payload={"label": top_label},
-                    points=[point_id],
-                )
-            except Exception:
-                pass  # Point may not exist in Qdrant yet
+            # Update Qdrant payload (label only, no re-embedding)
+            if qdrant_client:
+                try:
+                    point_id = _qdrant_point_id(item_id)
+                    qdrant_client.set_payload(
+                        collection_name=QDRANT_COLLECTION,
+                        payload={"label": top_label},
+                        points=[point_id],
+                    )
+                except Exception:
+                    pass  # Point may not exist in Qdrant yet
 
         classified += 1
         if (i + 1) % 50 == 0:
@@ -159,6 +184,13 @@ def main() -> None:
         elapsed,
         classified / elapsed if elapsed > 0 else 0,
     )
+
+    logger.info("Label changes (old -> new):")
+    for (old, new), count in sorted(changes.items(), key=lambda x: -x[1]):
+        logger.info("  %s -> %s: %d", old, new, count)
+    if args.dry_run:
+        logger.info("Dry run: nothing written")
+        return
 
     # 5. Print label distribution
     all_items = _scan_all_items()

@@ -58,6 +58,10 @@ def save_metadata(item: dict[str, Any], s3_key: str = "") -> None:
         "is_security": str(item.get("is_security", False)).lower(),
     }
 
+    if db_item["label"]:
+        # Labelled before classification (CVE feed, EOL cycles): never a model prediction
+        db_item["label_source"] = item.get("label_source") or "ingestion"
+
     # Add source-specific fields
     if item.get("cve_id"):
         db_item["cve_id"] = item["cve_id"]
@@ -176,8 +180,13 @@ def update_processing_results(
     is_deprecation: bool,
     is_security: bool,
     entities: dict[str, Any] | None = None,
+    label_source: str | None = None,
 ) -> None:
-    """Update an item with classification and entity extraction results."""
+    """Update an item with classification and entity extraction results.
+
+    ``label_source`` records which classifier produced the label (see
+    ``src.mlops.label_source``), so training can leave out the model's own predictions.
+    """
     table = _get_table()
     update_expr = "SET #lbl = :label, confidence = :conf, is_deprecation = :dep, is_security = :sec"
     expr_values: dict[str, Any] = {
@@ -191,6 +200,9 @@ def update_processing_results(
     if entities:
         update_expr += ", entities = :ent"
         expr_values[":ent"] = entities
+    if label_source:
+        update_expr += ", label_source = :src"
+        expr_values[":src"] = label_source
 
     table.update_item(
         Key={"item_id": item_id},

@@ -1,5 +1,8 @@
 """Fine-tune DistilBERT on silver labels from the zero-shot classifier.
 
+Only zero-shot and ingestion-time labels are used: items the fine-tuned model
+labelled itself are left out (see src/mlops/label_source.py).
+
 Designed to run on GitHub Actions (7 GB RAM).  Reads training data from
 DynamoDB + S3, trains a DistilBERT sequence classifier, evaluates, logs
 metrics to MLflow (Databricks Free), and uploads the model to S3.
@@ -42,6 +45,7 @@ from src.config import (
     MLFLOW_TRACKING_URI,
     S3_BUCKET,
 )
+from src.mlops.label_source import is_trainable, label_source
 from src.processing.model_loader import ensure_model_downloaded
 from src.processing.text_cleaner import build_document
 from src.storage.dynamodb_client import query_classified_items
@@ -70,10 +74,18 @@ REPORT_FILE = f"{OUTPUT_DIR}/report.md"
 
 
 def _load_training_data() -> tuple[list[str], list[int]]:
-    """Fetch silver-labeled items from DynamoDB + S3."""
+    """Fetch silver-labeled items from DynamoDB + S3, without the model's own labels."""
     logger.info("Fetching classified items from DynamoDB (all labeled)...")
-    items = query_classified_items(days=365, min_confidence=0.0, limit=5000)
+    items = query_classified_items(days=3650, min_confidence=0.0, limit=10000)
     logger.info("Found %d candidate items", len(items))
+
+    by_source: dict[str, int] = {}
+    for item in items:
+        source = label_source(item)
+        by_source[source] = by_source.get(source, 0) + 1
+    logger.info("Labels by source: %s", by_source)
+    items = [item for item in items if is_trainable(item)]
+    logger.info("%d items with zero-shot / ingestion labels (model's own skipped)", len(items))
 
     texts: list[str] = []
     labels: list[int] = []
@@ -375,8 +387,8 @@ def train() -> None:
     lines += [
         f"| Training samples | {len(texts)} | |",
         "",
-        "> Stored labels are mostly the current model's own predictions, so this comparison",
-        "> favours the current model. Check per-class results, especially `deprecation`.",
+        "> Labels are zero-shot / ingestion silver labels (the models' own predictions are",
+        "> excluded), not a hand-labelled set. Check per-class results, especially `deprecation`.",
         "",
         "<details><summary>Per-class report: new</summary>",
         "",

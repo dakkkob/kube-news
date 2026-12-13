@@ -229,6 +229,7 @@ which starts the retraining workflow automatically.
 | `s3_key` | String | Path to full JSON in S3 |
 | `label` | String | deprecation, security, feature, release, blog, eol, unknown, "" |
 | `confidence` | String | Classification confidence (0.0-1.0) |
+| `label_source` | String | Who set the label: `ingestion`, `zero-shot` or `distilbert-vN`. Training skips `distilbert-*` (absent on items stored before Dec 2026, inferred in `src/mlops/label_source.py`) |
 | `is_deprecation` | String | "true"/"false" (string for GSI compatibility) |
 | `is_security` | String | "true"/"false" |
 | `entities` | String | JSON dict: api_versions, cve_ids, k8s_kinds, versions |

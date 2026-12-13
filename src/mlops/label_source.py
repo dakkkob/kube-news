@@ -1,0 +1,50 @@
+"""Where an item's stored label came from, and whether it may be used for training.
+
+``label_source`` values written to DynamoDB:
+
+- ``ingestion``      label set by the ingestion flow (CVE feed -> security, EOL cycles -> eol)
+- ``zero-shot``      zero-shot BART-MNLI (the process flow's fallback, scripts/reclassify_all.py)
+- ``distilbert-vN``  the fine-tuned classifier, model version N
+
+The fine-tuned model must not be trained on its own (or a predecessor's) predictions:
+doing so reinforces its mistakes. v1 collapsed onto ``security`` and never predicted
+``deprecation`` that way (see docs/backlog.md).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+INGESTION = "ingestion"
+ZERO_SHOT = "zero-shot"
+MODEL_PREFIX = "distilbert-"
+
+TRAINABLE_SOURCES = frozenset({INGESTION, ZERO_SHOT})
+
+# Items stored before label_source existed: everything processed from this date on was
+# labelled by the fine-tuned model (v1 went live on the EC2 worker on 2026-03-31);
+# earlier items carry zero-shot labels from scripts/reclassify_all.py.
+FINE_TUNED_LIVE_SINCE = "2026-03-31"
+
+
+def model_label_source(model_version: str) -> str:
+    """label_source for a prediction of the fine-tuned model, e.g. ``v4`` -> ``distilbert-v4``."""
+    return f"{MODEL_PREFIX}{model_version}"
+
+
+def label_source(item: dict[str, Any]) -> str:
+    """Return the item's label_source, inferring it for items stored before it was recorded."""
+    explicit = item.get("label_source")
+    if explicit:
+        return str(explicit)
+    if not item.get("confidence"):
+        # Only ingestion-time labels are stored without a classifier confidence.
+        return INGESTION
+    if str(item.get("fetched_at", "")) < FINE_TUNED_LIVE_SINCE:
+        return ZERO_SHOT
+    return f"{MODEL_PREFIX}unknown"
+
+
+def is_trainable(item: dict[str, Any]) -> bool:
+    """True if the item's label was not produced by the fine-tuned model."""
+    return label_source(item) in TRAINABLE_SOURCES
