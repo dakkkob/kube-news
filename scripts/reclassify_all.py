@@ -4,12 +4,16 @@ Downloads the model once, then classifies DynamoDB items locally (no HF API
 calls). Updates both DynamoDB labels (with ``label_source = zero-shot``) and
 Qdrant payloads. Items labelled at ingestion (CVEs, EOL cycles) are kept as is.
 
+BART-large on CPU is slow (several seconds per item), so with ``--results`` every
+classification is appended to a JSONL file and reused on the next run: an
+interrupted run resumes, and a dry run followed by the real run classifies once.
+
 Usage on EC2:
     source .venv/bin/activate
     export $(grep -v '^#' .env | xargs)
     python scripts/reclassify_all.py                            # every item
-    python scripts/reclassify_all.py --fetched-since 2026-03-31 # only items fetched since
-    python scripts/reclassify_all.py --fetched-since 2026-03-31 --dry-run
+    python scripts/reclassify_all.py --fetched-since 2026-03-31 --results relabel.jsonl --dry-run
+    python scripts/reclassify_all.py --fetched-since 2026-03-31 --results relabel.jsonl  # apply
 """
 
 from __future__ import annotations
@@ -17,15 +21,17 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import json
 import logging
 import sys
 import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 # Ensure project root is on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from transformers import pipeline  # noqa: E402
 
 from src.mlops.label_source import INGESTION, ZERO_SHOT, label_source  # noqa: E402
 from src.processing.text_cleaner import build_document  # noqa: E402
@@ -63,6 +69,43 @@ def _scan_all_items() -> list[dict]:
     return items
 
 
+def _load_results(path: Path | None) -> dict[str, dict[str, Any]]:
+    """Classifications saved by earlier runs, by item_id."""
+    if not path or not path.exists():
+        return {}
+    results = {}
+    for line in path.read_text().splitlines():
+        if line.strip():
+            row = json.loads(line)
+            results[row["item_id"]] = row
+    return results
+
+
+def _document(db_item: dict) -> str:
+    """Full text of an item (S3 body if available, else DynamoDB metadata)."""
+    full_item = dict(db_item)
+    s3_key = db_item.get("s3_key", "")
+    if s3_key:
+        with contextlib.suppress(Exception):
+            full_item = get_item(s3_key)
+    return build_document(full_item)
+
+
+def _with_documents(db_items: list[dict]) -> Iterator[tuple[dict, str]]:
+    """Yield (item, document), fetching S3 bodies in the background."""
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        yield from zip(db_items, pool.map(_document, db_items), strict=True)
+
+
+def _classify(classifier: Any, text: str) -> tuple[str, float]:
+    result = classifier(text[:1500], CANDIDATE_LABELS, multi_label=False)
+    top_label = LABEL_MAP.get(result["labels"][0], result["labels"][0])
+    top_score = float(result["scores"][0])
+    if top_score < THRESHOLD:
+        top_label = "unknown"
+    return top_label, top_score
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -71,136 +114,122 @@ def main() -> None:
         help="only items with fetched_at >= this ISO date (e.g. 2026-03-31)",
     )
     parser.add_argument(
+        "--results",
+        type=Path,
+        default=None,
+        help="JSONL file to save classifications to and reuse them from (resumable)",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="classify and log, but write nothing"
     )
     args = parser.parse_args()
 
-    # 1. Load zero-shot model locally
-    logger.info("Loading BART-MNLI model (first run downloads ~1.6GB)...")
-    classifier = pipeline(
-        "zero-shot-classification",
-        model="facebook/bart-large-mnli",
-        device=-1,  # CPU
-    )
-    logger.info("Model loaded.")
-
-    # 2. Scan all DynamoDB items
+    # 1. Select items
     db_items = _scan_all_items()
     logger.info("Found %d items in DynamoDB", len(db_items))
     if args.fetched_since:
         db_items = [i for i in db_items if i.get("fetched_at", "") >= args.fetched_since]
     db_items = [i for i in db_items if not i.get("label") or label_source(i) != INGESTION]
-    logger.info("%d items to reclassify", len(db_items))
-    changes: dict[tuple[str, str], int] = {}
 
-    # 3. Try to connect to Qdrant (optional — updates payloads if available)
-    qdrant_client = None
-    try:
-        from src.storage.qdrant_client import _get_client
-
-        qdrant_client = _get_client()
-        from src.config import QDRANT_COLLECTION
-
-        logger.info("Connected to Qdrant — will update payloads too")
-    except Exception:
-        logger.warning("Qdrant not available — will only update DynamoDB")
-
-    # 4. Classify each item
-    classified = 0
-    skipped = 0
-    start = time.time()
-
-    for i, db_item in enumerate(db_items):
-        item_id = db_item["item_id"]
-        s3_key = db_item.get("s3_key", "")
-
-        # Load full item from S3
-        full_item = dict(db_item)
-        if s3_key:
-            with contextlib.suppress(Exception):
-                full_item = get_item(s3_key)
-
-        # Build document text
-        text = build_document(full_item)
-        if not text.strip():
-            skipped += 1
-            continue
-
-        # Classify
-        result = classifier(text[:1500], CANDIDATE_LABELS, multi_label=False)
-        top_label = result["labels"][0]
-        top_score = result["scores"][0]
-
-        # Normalize
-        top_label = LABEL_MAP.get(top_label, top_label)
-        if top_score < THRESHOLD:
-            top_label = "unknown"
-
-        is_deprecation = top_label == "deprecation"
-        is_security = top_label == "security"
-        change = (db_item.get("label", "") or "-", top_label)
-        changes[change] = changes.get(change, 0) + 1
-
-        if not args.dry_run:
-            # Update DynamoDB
-            update_processing_results(
-                item_id=item_id,
-                label=top_label,
-                confidence=top_score,
-                is_deprecation=is_deprecation,
-                is_security=is_security,
-                label_source=ZERO_SHOT,
-            )
-
-            # Update Qdrant payload (label only, no re-embedding)
-            if qdrant_client:
-                try:
-                    point_id = _qdrant_point_id(item_id)
-                    qdrant_client.set_payload(
-                        collection_name=QDRANT_COLLECTION,
-                        payload={"label": top_label},
-                        points=[point_id],
-                    )
-                except Exception:
-                    pass  # Point may not exist in Qdrant yet
-
-        classified += 1
-        if (i + 1) % 50 == 0:
-            elapsed = time.time() - start
-            rate = classified / elapsed if elapsed > 0 else 0
-            logger.info(
-                "Progress: %d/%d classified (%.1f items/sec), %d skipped",
-                classified,
-                len(db_items),
-                rate,
-                skipped,
-            )
-
-    elapsed = time.time() - start
+    saved = _load_results(args.results)
+    to_classify = [i for i in db_items if i["item_id"] not in saved]
     logger.info(
-        "Done! %d classified, %d skipped in %.0f seconds (%.1f items/sec)",
-        classified,
-        skipped,
-        elapsed,
-        classified / elapsed if elapsed > 0 else 0,
+        "%d items to reclassify (%d already in %s)",
+        len(db_items),
+        len(db_items) - len(to_classify),
+        args.results,
     )
 
+    # 2. Classify the rest (slow), appending each result to the results file
+    if to_classify:
+        from transformers import pipeline
+
+        logger.info("Loading BART-MNLI model (first run downloads ~1.6GB)...")
+        # batch_size: the candidate labels' hypotheses go through the model together
+        classifier = pipeline(
+            "zero-shot-classification",
+            model="facebook/bart-large-mnli",
+            device=-1,  # CPU
+            batch_size=len(CANDIDATE_LABELS),
+        )
+        logger.info("Model loaded.")
+
+        out = args.results.open("a") if args.results else None
+        start = time.time()
+        try:
+            for n, (db_item, text) in enumerate(_with_documents(to_classify), start=1):
+                if text.strip():
+                    label, score = _classify(classifier, text)
+                    row = {"item_id": db_item["item_id"], "label": label, "confidence": score}
+                else:
+                    row = {"item_id": db_item["item_id"], "label": None, "confidence": None}
+                saved[row["item_id"]] = row
+                if out:
+                    out.write(json.dumps(row) + "\n")
+                    out.flush()
+                if n % 25 == 0:
+                    rate = n / (time.time() - start)
+                    logger.info(
+                        "Progress: %d/%d (%.2f items/sec, ~%.0f min left)",
+                        n,
+                        len(to_classify),
+                        rate,
+                        (len(to_classify) - n) / rate / 60,
+                    )
+        finally:
+            if out:
+                out.close()
+
+    # 3. Summarise
+    changes: dict[tuple[str, str], int] = {}
+    new_dist: dict[str, int] = {}
+    for db_item in db_items:
+        new = saved[db_item["item_id"]]["label"] or "(skipped, empty text)"
+        key = (db_item.get("label", "") or "-", new)
+        changes[key] = changes.get(key, 0) + 1
+        new_dist[new] = new_dist.get(new, 0) + 1
     logger.info("Label changes (old -> new):")
     for (old, new), count in sorted(changes.items(), key=lambda x: -x[1]):
         logger.info("  %s -> %s: %d", old, new, count)
+    logger.info("New labels: %s", dict(sorted(new_dist.items(), key=lambda x: -x[1])))
+
     if args.dry_run:
         logger.info("Dry run: nothing written")
         return
 
-    # 5. Print label distribution
-    all_items = _scan_all_items()
-    labels: dict[str, int] = {}
-    for item in all_items:
-        lbl = item.get("label", "unknown") or "unknown"
-        labels[lbl] = labels.get(lbl, 0) + 1
-    logger.info("Label distribution:")
-    for lbl, count in sorted(labels.items(), key=lambda x: -x[1]):
-        logger.info("  %s: %d", lbl, count)
+    # 4. Write DynamoDB + Qdrant
+    qdrant_client = None
+    try:
+        from src.config import QDRANT_COLLECTION
+        from src.storage.qdrant_client import _get_client
+
+        qdrant_client = _get_client()
+        logger.info("Connected to Qdrant — will update payloads too")
+    except Exception:
+        logger.warning("Qdrant not available — will only update DynamoDB")
+
+    written = 0
+    for db_item in db_items:
+        row = saved[db_item["item_id"]]
+        if row["label"] is None:
+            continue
+        update_processing_results(
+            item_id=row["item_id"],
+            label=row["label"],
+            confidence=row["confidence"],
+            is_deprecation=row["label"] == "deprecation",
+            is_security=row["label"] == "security",
+            label_source=ZERO_SHOT,
+        )
+        if qdrant_client:
+            with contextlib.suppress(Exception):  # point may not exist in Qdrant yet
+                qdrant_client.set_payload(
+                    collection_name=QDRANT_COLLECTION,
+                    payload={"label": row["label"]},
+                    points=[_qdrant_point_id(row["item_id"])],
+                )
+        written += 1
+    logger.info("Wrote %d labels to DynamoDB", written)
 
 
 if __name__ == "__main__":
