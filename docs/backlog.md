@@ -40,10 +40,16 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
     Training/production input text is identical, so that is not the cause.
   - v4 (PR #21, trained on that mix) merged 2026-12-09: better than v1 overall, still 0 on `deprecation`.
   Next steps:
-  1. Relabel items fetched since 2026-03-31 with zero-shot BART (`scripts/reclassify_all.py`
-     on EC2, restricted to those items).
-  2. **Self-training loop:** `train.py` must train only on zero-shot / ingestion labels. Store
-     `model_version` (or `label_source`) on each item so the model's own predictions are excluded.
+  1. [x] Relabelled the 887 items fetched since 2026-03-31 with zero-shot BART (2026-12-13,
+     `reclassify_all.py --fetched-since 2026-03-31 --results …`; ~95 min on a 4-core laptop,
+     results saved to a JSONL so the write reuses them). Model labels → zero-shot: security
+     786 → 169, feature 2 → 394, release 2 → 219, deprecation 0 → 20 (kube-proxy IPVS removal,
+     ExternalIPs, cgroup v2, Sneak Peeks, release notes). Trainable labels now 2021 (deprecation 48).
+  2. [x] **Self-training loop** (PR #23): each item now records `label_source` (`ingestion`,
+     `zero-shot`, `distilbert-vN`); `train.py` trains only on zero-shot / ingestion labels. Older
+     items are inferred (`src/mlops/label_source.py`). As of 2026-12-13: 1244 zero-shot, 8 ingestion,
+     887 model labels (excluded until step 1 relabels them). Note: items the deployed model labels
+     never enter training unless relabelled, so step 1 will need repeating (or the gold set).
   3. Retrain (workflow now requires approval), check `deprecation` per-class results.
   4. Consider a keyword rule for `deprecation` (see Label skew below), since it's rare (1.3%).
 - [ ] **Gold eval set.** Hand-label ~150–200 items as a fixed classifier test set, so metrics
