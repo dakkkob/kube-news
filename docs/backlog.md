@@ -50,8 +50,19 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      items are inferred (`src/mlops/label_source.py`). As of 2026-12-13: 1244 zero-shot, 8 ingestion,
      887 model labels (excluded until step 1 relabels them). Note: items the deployed model labels
      never enter training unless relabelled, so step 1 will need repeating (or the gold set).
-  3. Retrain (workflow now requires approval), check `deprecation` per-class results.
-  4. Consider a keyword rule for `deprecation` (see Label skew below), since it's rare (1.3%).
+  3. [x] Retrained (2026-12-13). **v5 (PR #25, live):** accuracy 0.85 vs v4 0.61 on the same
+     split, `security` precision 0.36 → 0.80, but `deprecation` 0/10 and `blog` 0/8.
+     **v6 (PR #27, closed):** class-weighted loss + best epoch by macro F1 (PR #26, kept in
+     `train.py`): `blog` 5/8, but `deprecation` precision 0.11 (would flood the alerts page),
+     accuracy 0.81. Conclusion: the zero-shot `deprecation` labels are inconsistent (release
+     notes such as containerd API 1.12.0-rc.0 / Prometheus 3.11.0 vs hundreds of similar
+     `release` items), so no weighting can learn the class. Labels, not the model, are the limit.
+  4. **⚠ NEXT: keyword rule for `is_deprecation`** in the process flow, independent of the
+     model: title / opening text matching `deprecat`, `removal of`, `removed in`, `sunset`,
+     `end of support`, etc. First a dry run over current items (check against the 48
+     `deprecation` labels and titles like "Scheduling the removal of the kube-proxy IPVS
+     backend", "Deprecation and removal of Service ExternalIPs", the Sneak Peeks), then backfill.
+  5. Hand-check the 48 `deprecation` labels (~10 min): a first piece of the gold set below.
 - [ ] **Gold eval set.** Hand-label ~150–200 items as a fixed classifier test set, so metrics
   measure real accuracy instead of agreement with silver labels.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
