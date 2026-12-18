@@ -2,7 +2,7 @@
 
 Downloads the model once, then classifies DynamoDB items locally (no HF API
 calls). Updates both DynamoDB labels (with ``label_source = zero-shot``) and
-Qdrant payloads. Items labelled at ingestion (CVEs, EOL cycles) are kept as is.
+Qdrant payloads. Items labelled at ingestion (CVEs, EOL cycles) or by hand are kept as is.
 
 BART-large on CPU is slow (several seconds per item), so with ``--results`` every
 classification is appended to a JSONL file and reused on the next run: an
@@ -33,7 +33,7 @@ from typing import Any
 # Ensure project root is on sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.mlops.label_source import INGESTION, ZERO_SHOT, label_source  # noqa: E402
+from src.mlops.label_source import FIXED_SOURCES, ZERO_SHOT, label_source  # noqa: E402
 from src.processing.deprecation_rule import is_deprecation  # noqa: E402
 from src.processing.text_cleaner import build_document  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
@@ -134,7 +134,7 @@ def main() -> None:
     logger.info("Found %d items in DynamoDB", len(db_items))
     if args.fetched_since:
         db_items = [i for i in db_items if i.get("fetched_at", "") >= args.fetched_since]
-    db_items = [i for i in db_items if not i.get("label") or label_source(i) != INGESTION]
+    db_items = [i for i in db_items if not i.get("label") or label_source(i) not in FIXED_SOURCES]
 
     saved = _load_results(args.results)
     to_classify = [i for i in db_items if i["item_id"] not in saved]

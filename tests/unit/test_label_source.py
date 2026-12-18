@@ -44,3 +44,22 @@ def test_save_metadata_marks_ingestion_labels(mock_table):
     saved = [c.kwargs["Item"] for c in table.put_item.call_args_list]
     assert saved[0]["label_source"] == "ingestion"
     assert "label_source" not in saved[1]
+
+
+def test_manual_label_is_trainable_and_fixed():
+    from src.mlops.label_source import FIXED_SOURCES, MANUAL
+
+    assert is_trainable({"label_source": MANUAL, "confidence": ""})
+    assert MANUAL in FIXED_SOURCES
+
+
+def test_gold_file_is_valid():
+    from pathlib import Path
+
+    import yaml
+
+    labels = {"deprecation", "security", "feature", "release", "blog", "eol"}
+    path = Path(__file__).resolve().parents[2] / "evals" / "classifier_gold.yaml"
+    items = yaml.safe_load(path.read_text())["items"]
+    assert len({i["item_id"] for i in items}) == len(items)
+    assert all(i["label"] in labels for i in items)

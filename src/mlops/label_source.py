@@ -5,6 +5,7 @@
 - ``ingestion``      label set by the ingestion flow (CVE feed -> security, EOL cycles -> eol)
 - ``zero-shot``      zero-shot BART-MNLI (the process flow's fallback, scripts/reclassify_all.py)
 - ``distilbert-vN``  the fine-tuned classifier, model version N
+- ``manual``         hand-checked (``evals/classifier_gold.yaml``, scripts/apply_gold_labels.py)
 
 The fine-tuned model must not be trained on its own (or a predecessor's) predictions:
 doing so reinforces its mistakes. v1 collapsed onto ``security`` and never predicted
@@ -17,9 +18,13 @@ from typing import Any
 
 INGESTION = "ingestion"
 ZERO_SHOT = "zero-shot"
+MANUAL = "manual"
 MODEL_PREFIX = "distilbert-"
 
-TRAINABLE_SOURCES = frozenset({INGESTION, ZERO_SHOT})
+TRAINABLE_SOURCES = frozenset({INGESTION, ZERO_SHOT, MANUAL})
+
+# Labels a relabelling run (scripts/reclassify_all.py) must leave alone
+FIXED_SOURCES = frozenset({INGESTION, MANUAL})
 
 # Items stored before label_source existed: everything processed from this date on was
 # labelled by the fine-tuned model (v1 went live on the EC2 worker on 2026-03-31);

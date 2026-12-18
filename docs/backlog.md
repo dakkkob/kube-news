@@ -65,13 +65,21 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      (Ingress NGINX retirement posts, Helm 3 EOL, Falco 0.44 eBPF deprecation, AWS Copilot
      CLI, Bitnami ECR removal, LWKD weeks...). Backfill: `scripts/backfill_deprecation_keywords.py`.
      The alerts page's 0.5 confidence threshold now only applies to label-flagged items.
-  5. Hand-check the 48 `deprecation` labels (~10 min): a first piece of the gold set below.
+  5. [x] Hand-checked the 48 `deprecation` labels (2026-12-18): only 9 are deprecation notices
+     (Sneak Peeks, ExternalIPs, IPVS removal, cgroup v2, KEP remove-selflink, helmfile v1.0.0);
+     27 → `release` (release notes listing a deprecation), 8 → `feature` (mostly body-less
+     KEPs), 3 → `blog`, 1 → `security`. Stored with `label_source = manual` (trainable, kept by
+     `reclassify_all.py`) via `scripts/apply_gold_labels.py`; file `evals/classifier_gold.yaml`.
+     Alerts page: 40 → 26 items, release-note noise gone.
 - [ ] **EOL cycles aren't flagged as deprecations.** `ingest_eol.py` sets `is_deprecation` for
   `is_eol` cycles, but all 136 stored ones have `is_deprecation = false` (found 2026-12-18), so
   the alerts page shows no EOL notices despite its caption. Decide whether they belong there
   (136 cycle records would crowd it; maybe only recent / upcoming EOLs), then fix or drop the flag.
 - [ ] **Gold eval set.** Hand-label ~150–200 items as a fixed classifier test set, so metrics
-  measure real accuracy instead of agreement with silver labels.
+  measure real accuracy instead of agreement with silver labels. Started: 48 items in
+  `evals/classifier_gold.yaml` (all former zero-shot `deprecation` labels, so skewed; extend with
+  a random sample per class). Manual labels are currently trainable: once the set is used for
+  evaluation, hold it out of training (`is_trainable`), else the metric leaks.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.

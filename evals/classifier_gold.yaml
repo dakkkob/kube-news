@@ -1,0 +1,214 @@
+# Hand-checked classifier labels: a fixed reference set ("gold set") for evaluating the
+# classifier, instead of agreement with zero-shot (silver) labels. See docs/backlog.md.
+#
+# Criterion for `deprecation`: a deprecation / removal / end-of-life notice is the item's main
+# subject. Release notes listing a few deprecations among other changes are `release`.
+#
+# Applied to DynamoDB / Qdrant with scripts/apply_gold_labels.py (label_source = manual).
+# 2026-12-18: the 48 items zero-shot had labelled `deprecation`.
+items:
+  - item_id: 9c9d320f42ee53a57d1877bca8eb10ade7e60af44a9a2f1ee2ce0be28dcdc143
+    title: "CVE-2024-10220"
+    source: cve/kubernetes
+    label: security
+    note: "CVE; gitRepo deprecation is only fix advice"
+  - item_id: 1577b3126884fa98b82e9a236751f7b5601e88d5feb7b74ab12f3cf078af9e22
+    title: "v0.20.0"
+    source: github/cel-expr/cel-spec
+    label: release
+  - item_id: 8b7c9dd63127d4f5ac97ebb7603283e841355b4d291a5ade5c12b3faa36a0def
+    title: "1.18.3"
+    source: github/cilium/cilium
+    label: release
+  - item_id: b67b9340707bf8c1a3d0762878ca91c271a20c907e2e23a1cf4a9fd69f68d470
+    title: "1.19.0-pre.3"
+    source: github/cilium/cilium
+    label: release
+  - item_id: e21b93386f0ffd043dbe8d880e46895a2f426d17f169ad9639d590a16e14ebd3
+    title: "containerd 2.1.5"
+    source: github/containerd/containerd
+    label: release
+  - item_id: 3ffe7e5265ef07597b7f7315187b383abed8d61d9aafd875afbd22deebcab70c
+    title: "containerd API 1.12.0-beta.0"
+    source: github/containerd/containerd
+    label: release
+  - item_id: dbef7cd5e4c7de4aedd3f5a42a888948715a3b183eb18e6cb28e3461cfa728c2
+    title: "containerd 2.2.7"
+    source: github/containerd/containerd
+    label: release
+  - item_id: 5dcbb2c47035064b9df0d7630c8a300999e5d2708ae3abdef65ae25f97edbd33
+    title: "containerd API 1.12.0-rc.0"
+    source: github/containerd/containerd
+    label: release
+  - item_id: 1e136c30fced632b6285ced5885f77be0633f4c3446a0ae9b167bbad58407306
+    title: "containerd API 1.12.0-rc.1"
+    source: github/containerd/containerd
+    label: release
+  - item_id: a3674c214f606f039eeca2aacb952b7546a530cacb7a2b4855fd8170758308e7
+    title: "containerd API 1.12.0"
+    source: github/containerd/containerd
+    label: release
+  - item_id: c87f897f6a0dc561619e8caf5db31c262754433716756d1eae1ac1ecc129a1b3
+    title: "v0.20.0"
+    source: github/google/cel-spec
+    label: release
+  - item_id: 332adc59437c38d65eae11b523aa5778a259cfd2522aa130b4a057d1b6404096
+    title: "v0.171.0"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: a1776ddbbf5f5c26a140a9aaa5086ffe1b80c86d8737297f4749cf1dc938acd8
+    title: "v1.0.0-rc.11"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: 3e1542c5637612f8df437275524d32f63d1358e93b2b2fbc4b4656daf1e8bfc0
+    title: "v1.0.0"
+    source: github/helmfile/helmfile
+    label: deprecation
+    note: "opens with 'We've deprecated v1.0.0 in favor of v1.1.0' (borderline)"
+  - item_id: a1a2fa99a149cc45a9a0fabf857bf3d34ed002d1386989fed57e5a1577528b99
+    title: "v1.1.7"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: ef8e2d6804a782e5b6fc8ab1c19c644f4c6ca8d8e566c2617ff24cbaa6d2c894
+    title: "v1.1.8"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: 16f4977cf40bc13eaeb56e638a7f00c78e0a79faa84c88387bda03f00299e566
+    title: "Istio 1.31.0"
+    source: github/istio/istio
+    label: release
+  - item_id: 89e777e85ce997e45c5ff8a75074494235281309b2f5ca06bef724a472d83c68
+    title: "v1.2.0-rc2"
+    source: github/kubernetes-sigs/gateway-api
+    label: release
+  - item_id: 0bc3e29e2dcbc7d3f709a995c4898f98aeaa7cfc1f46c7fa45ac0e87ceac134b
+    title: "v1.2.0"
+    source: github/kubernetes-sigs/gateway-api
+    label: release
+  - item_id: c948171b7cb7afecc92eecee21671e0e3d9b4441c79de70ce057f8e96034952d
+    title: "api/v0.17.3"
+    source: github/kubernetes-sigs/kustomize
+    label: release
+  - item_id: 46e51961f385e41b62c2fa95de10ef77926cbc538baa2377e59adb82b1180202
+    title: "cmd/config/v0.15.0"
+    source: github/kubernetes-sigs/kustomize
+    label: release
+  - item_id: 22476b97d4cb7932e44315dbb78c0fb3b8c1497d99b29ad8d3c52b8b52ebd756
+    title: "api/v0.20.1"
+    source: github/kubernetes-sigs/kustomize
+    label: release
+  - item_id: 95df056badd2cb3b91b8d538bb3f918b2774567df82175d54d380982336fd705
+    title: "KEP: 1164-remove-selflink"
+    source: github/kubernetes/enhancements
+    label: deprecation
+    note: "KEP for removing selfLink"
+  - item_id: 82e1b2bbd9baf59d70e4d5c4cac4a4c6d9a20496a461d62095a388bd17f7fdd2
+    title: "KEP: 1929-built-in-default"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 66740dde637d316f91bd12ea09b350ae4a59dca055aabfe8c7d5c171703dbd04
+    title: "KEP: 2332-pruning-for-custom-resources"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 5fcc4444d4802f9095cc193063b606a2b122742309e0b24c278c3958fc4fc9bd
+    title: "KEP: 5080-ordered-namespace-deletion"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 20df5103259984151ccfe577fd1290d0d4f09e68e56541ec6302125102f32091
+    title: "KEP: 5647-stale-controller-handling"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 72809a3dc1ec1d9bd8294ecbb76ce6d4b019b408d6cae49a8c6b0f239b073ec9
+    title: "KEP: 575-crd-defaulting"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: b31511e00c581ceb3ae83251b7c78c66fb4588e1f73ba6e3a3d25915866015f1
+    title: "KEP: 3017-pod-healthy-policy-for-pdb"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: fbdb30b56b0d98fd2b11584aada8d1630fd1ce72551d4f502ba7574b5091cf15
+    title: "KEP: 6164-internal-type-elimination"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 550560f70ee39256b755e3366221774efe53eaf2d9d94f221d4cf031f4c6c293
+    title: "3.7.0 / 2025-10-15"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: 9e7bc47ada944c620fc4caf217f098315be730e60426fcaad641d088ca92e601
+    title: "3.11.0-rc.0 / 2026-03-30"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: dd3a524e86710519ef6010e9b93032e32dc64bb1133e9ddf379c5ee9807f1652
+    title: "3.11.0 / 2026-04-02"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: fb4310e48f90e14911a0875cad108584c9ccb22d6fe19fec52ce9fc5e16c5217
+    title: "3.16.0-rc.4 / 2026-11-03"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: 89055107a8937e756e189ef1b73534664f6c563f9eceeef42b23076e003a471e
+    title: "3.16.0 / 2026-11-04"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: c636c840f4dc319139fa7d758858c5aae07b0f5dd132315d9040dece3e4dd253
+    title: "Blog: Falco Weekly 47 - 2023"
+    source: rss/falco-blog
+    label: blog
+  - item_id: 735bbe8c26f7bae180a1a652220bbad2fa5bd4953a275fac8018e0448c35ce48
+    title: "Blog: Introducing Falco 0.43.0"
+    source: rss/falco-blog
+    label: release
+    note: "release announcement; deprecations prominent but not the subject"
+  - item_id: 6ec25960b2a7ed2a364643dd1f87d0246a471c97dbfa6f0694a251d942e410de
+    title: "Announcing Istio 1.31.0"
+    source: rss/istio-news
+    label: release
+  - item_id: 8899592bf65d650020d24773733094d020d06d5461611000a42a0bf8836c274f
+    title: "Kubernetes v1.34: Autoconfiguration for Node Cgroup Driver Goes GA"
+    source: rss/kubernetes-blog
+    label: feature
+    note: "feature GA post; mentions containerd 1.x deprecation in passing"
+  - item_id: b3102731aa78aea404df8ea65018df46876534d93362ba033f3c1a495734ca4d
+    title: "Kubernetes v1.35 Sneak Peek"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: b6c25e9ec97ff5e0bd9e12cf3decb2f18bd6ec0ca8cb05aa6e28411c86d5b60d
+    title: "Kubernetes v1.36 Sneak Peek"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: 92559b675aafe1a6e3a11f2f9c5ddfafa4e9d8b39119da9d2e18cf0fa5d95315
+    title: "Kubernetes v1.36: Deprecation and removal of Service ExternalIPs"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: cd8d7dc876b0e03fd20cb05295f8491eaa79549c1f78ef70659df98312f13627
+    title: "Kubernetes v1.37 Sneak Peek"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: 84cc68b27d2a99b8773b1cd9d217a16c4de0f3563491d3444b97d7d6d4cabfe7
+    title: "The Shift to cgroup v2 in Kubernetes: What You Need to Know"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: e4c225e51b2e308e5285545357ac6060750384069c47f68d1666317cd8c8acff
+    title: "Scheduling the removal of the kube-proxy IPVS backend"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: 392cad8d8b0b93f9c41138ff54234d0542949219a81d3a3285fc886c72adad98
+    title: "Kubernetes v1.38 Sneak Peek"
+    source: rss/kubernetes-blog
+    label: deprecation
+  - item_id: 13dd26022b1d1184bd1cfe1ed64ff50b3b0cc1728b33e5703aca97f2703192a6
+    title: "Week Ending August 16, 2026"
+    source: rss/lwkd
+    label: blog
+    note: "newsletter; leads with a containerd deprecation"
+  - item_id: 31809a5dd376fb6f89b72fe8113a27b33ab6696f8369ff8822d3e762b607ac09
+    title: "Amazon EKS Upgrade Journey From 1.32 to 1.33- “Octarine”"
+    source: rss/marcin-cuber
+    label: blog
