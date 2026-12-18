@@ -212,3 +212,498 @@ items:
     title: "Amazon EKS Upgrade Journey From 1.32 to 1.33- “Octarine”"
     source: rss/marcin-cuber
     label: blog
+
+  # 2026-12-18: stratified random sample (seed 20261218) of the other items: ~22 per stored
+  # label (security / feature / release), ~14 (eol / blog), 12 unknown, plus 13 more items the
+  # deprecation keyword rule matches. At most 4 per source. Reviewed by the owner in a
+  # review sheet (no overrides); security-fix patch releases are `security`, retirement /
+  # end-of-life posts `deprecation`, `eol` is for endoflife.date cycle records.
+  - item_id: 3ffb8c4242c364bc792fd874f9bd45a6cedabd82766cc14c4dec4aa0ce2a592e
+    title: "v0.19.0"
+    source: github/aquasecurity/trivy
+    label: release
+  - item_id: 58ef2b0aec123ee57e925d1cde662f451fc75e7c1d56f9a078f16e358a82336d
+    title: "CVE-2026-3288"
+    source: cve/kubernetes
+    label: security
+  - item_id: 0478302986f1d5fc63a8908eb551cd40042caff371d642bd764e7a13e6c97a6d
+    title: "containerd 1.7.32"
+    source: github/containerd/containerd
+    label: security
+  - item_id: 211f8a5259b49a50cda2417285fb7348cf636b8d05a082f04111faf5a55c64f0
+    title: "containerd 2.0.7"
+    source: github/containerd/containerd
+    label: security
+  - item_id: f3a39db89353579934a83b3fd8189d1612a0743f3a9a74048400c18326036536
+    title: "CVE-2025-9708"
+    source: cve/kubernetes
+    label: security
+  - item_id: 1e6de913057b7203367e10d277d8e8a2c3b23f0671414a3d5d8ddd1313550f7e
+    title: "Kubernetes v1.37: Hardening Container Storage with Bind Mount Options and EmptyDir Permissions"
+    source: rss/kubernetes-blog
+    label: feature
+  - item_id: 636a4e75631081dee6fd1f4abf3db0155b0284fd39abfa157a9a76814c0cfbab
+    title: "v1.38.1"
+    source: github/envoyproxy/envoy
+    label: security
+  - item_id: 73195327fa15273d9940ce062c1d34377e18ab46e3f68d8f8ff17bb16d7b5f98
+    title: "CVE-2019-11253"
+    source: cve/kubernetes
+    label: security
+  - item_id: 39f007a53fb318f7ce380c43d23e813823215bf9bd7d1d3f896336036a00a712
+    title: "3.5.2 / 2026-04-13"
+    source: github/prometheus/prometheus
+    label: security
+  - item_id: dd4abd33aead909ee9e9b3182e36611b2f3c29de58c0aad100e4ba4e6014230a
+    title: "Extending Kubernetes policy enforcement to runtime security for AI workloads"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: e8f69cc269add38c491bee0b4f6a5520b31bfa14da1d6ccd7b7a38f14e3a97f2
+    title: "v1.38.4"
+    source: github/envoyproxy/envoy
+    label: security
+  - item_id: 5f7b52073a819167610781f25885607092a41a5fe2ed6657e27071afc7188a04
+    title: "v1.35.6"
+    source: github/envoyproxy/envoy
+    label: security
+  - item_id: 5ead7b4b0153a8a08134e7730651b3ae1c1a5effe09aa2176ba9347cf0cea9fd
+    title: "Announcing Istio 1.25.1"
+    source: rss/istio-news
+    label: release
+  - item_id: 38a18d95912cc4d5f1a65e2fc01a2ced14380afe3dfed1ec66b3af29336dd14d
+    title: "Announcing Istio 1.30.8"
+    source: rss/istio-news
+    label: security
+  - item_id: a9bd1d4416612e8468305dc8b42cf661d3dc9c5d5c31cde5412bbe00177c9bb9
+    title: "3.13.2 / 2026-07-29"
+    source: github/prometheus/prometheus
+    label: security
+  - item_id: 2b748c35b51bfa1fc7866b5ee37f81ecf33c2a7a848152cd5e00733f923356ed
+    title: "3.10.0-rc.1 / 2026-02-19"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: 642d957e4c2a935b8fcddd15972f9cc5bed2f1b8247a00e990d4afe0507a1b5e
+    title: "containerd 2.2.5"
+    source: github/containerd/containerd
+    label: security
+  - item_id: fe37a4c40ebaa03a8b79a603aeb918c0dad62dd6ae10dec175c9ec7c7ba22d02
+    title: "3.13.5 / 2026-10-21"
+    source: github/prometheus/prometheus
+    label: security
+  - item_id: 0afe64c736628d3458734d2bfc50e5454343e8c6fffcfe8df288e21cfa65fc57
+    title: "Istio 1.31.3"
+    source: github/istio/istio
+    label: security
+  - item_id: 3152b562cb4d36634d7a82587e822e07403731acb05472a3819f73c195e56063
+    title: "containerd 1.7.29"
+    source: github/containerd/containerd
+    label: security
+  - item_id: c18a360b3d4656330f50e7ea4b3b04e75539ee03a7e09b9e4484a684fdeb7301
+    title: "SELinux Volume Label Changes goes GA (and likely implications in v1.37)"
+    source: rss/kubernetes-blog
+    label: feature
+  - item_id: 05d75dc59451a3b933487ff18de30d0b656b21dbb332a61d32501de31afc9935
+    title: "CVE-2024-3177"
+    source: cve/kubernetes
+    label: security
+  - item_id: b685d84fdf22ba45113a3f2abafa1134435cea7e38a9b3781b2ae7c5a042bd4f
+    title: "OSPOlogy Day Cloud Native at KubeCon + CloudNativeCon Europe"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: ab5d7d943184bd043df200216aff7dcef0febd0e7c0356f357947eb9a102c84b
+    title: "v0.71.0"
+    source: github/aquasecurity/trivy
+    label: release
+  - item_id: 5fc84ad3281aa35f10e0b91fb1ee6870747c1629988b3659966bdec6a771cbb1
+    title: "3.7.2 / 2025-10-22"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: 0cb342cff4f6f18ffaf9ccdaa3b5eb52ab87b6185acf000757ba647bc0556526
+    title: "KEP: 3037-client-go-alternative-services"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 8bd9f61b9766391b746223cb87eb7ec32c84537494124de088b4cecd45cbf25f
+    title: "v1.37.4"
+    source: github/kubernetes/kubernetes
+    label: release
+  - item_id: ac90120d1c39ca1cef8e7058adcb87d510b8f024ee520106d8379f7f4a08e2e6
+    title: "KubeCon + CloudNativeCon Europe 2026 Co-located Event Deep Dive: KeycloakCon"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: 221111f7955ceb7cc03a14b37d2693f226b5fec1a290f37faf60fee03f834bbc
+    title: "KEP: 2341-enabling-clients-to-tell-if-resource-endpoints-serve-the-same-set-of-objects"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 4ea678a9fed3c541cc7a3d9be13b19d1e5c90887eb7556ad29b0b9be508c5087
+    title: "v1.33.8"
+    source: github/kubernetes/kubernetes
+    label: release
+  - item_id: 015edabd8de7eb575d4d5eee24dda12dfa3f7f529a585ccc41237815c6fa93f7
+    title: "Resizing StatefulSet Persistent Volumes in Kubernetes"
+    source: rss/marcin-cuber
+    label: blog
+  - item_id: b7a4d5b11fa507ebea05f554700c57909e73f5f336341544c736d3e60cad9a3d
+    title: "Spotlight on SIG Architecture: API Governance"
+    source: rss/kubernetes-blog
+    label: blog
+  - item_id: 81b431d3ca56d47ec0c01c914f18c76165135ebc4e64ccb824666e3927b9bd1c
+    title: "KEP: 2315-aws-loadbalancer-prefix"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: 70fbd53c78109fe01d6115978cdea59966d76e61951ee063f78cd26c52f45f3c
+    title: "KEP: 5366-graceful-leader-transition"
+    source: github/kubernetes/enhancements
+    label: feature
+    note: "KEP with no stored body, judged by name"
+  - item_id: ae4cebf9eba89aa18988e31d6394d378618ef005fe1c3ff812b8394be26a1104
+    title: "Fix pod distribution drift in Amazon EKS with the Kubernetes descheduler"
+    source: rss/aws-containers
+    label: blog
+  - item_id: 978475437d2c2c2d01fd29fcae8007c6c4036dea2f257797959aba38467a0d89
+    title: "When Kubernetes restarts your pod — And when it doesn’t"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: d39130e225246809d72a5520a04c658b504b74c24b0673a0cb9a0ec992751c49
+    title: "v1.6.0"
+    source: github/kubernetes-sigs/karpenter
+    label: release
+  - item_id: 7bd8d8d9964543a16ed03a937bb81ab7645a59bae16c2df4c5a9bb11d24bf9c7
+    title: "Understanding Kubernetes metrics: Best practices for effective monitoring"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: b8816dd3c6d26ae2cfd3913e8cdcb9d443dc8cce8bb31bd577306df9b3637260
+    title: "v1.14.1"
+    source: github/aws/karpenter-provider-aws
+    label: release
+  - item_id: d46f4388499ea5b23af66cc9169c6f26904fb2144749894c23fef098177b122f
+    title: "v1.21.0"
+    source: github/cert-manager/cert-manager
+    label: release
+  - item_id: 2d1735988dea24b3d96de14334102de3f3a5531342bb6d21e635ebad72e07a49
+    title: "v1.11.0"
+    source: github/kubernetes-sigs/karpenter
+    label: release
+  - item_id: e7ab064132aec34d1e6a1146aca86bd9f37c944497fae24393796080e3c8965f
+    title: "v0.24.0"
+    source: github/google/cel-spec
+    label: release
+  - item_id: 6c7027f600b6c7e5c08e8a92f9645990b5d8ce91801b2a2484322538f87b2776
+    title: "v1.7.6"
+    source: github/aws/karpenter-provider-aws
+    label: release
+  - item_id: 8eb5531db09315569bcff832928715c92053becf2d0598d62693c6f4693b5847
+    title: "kustomize/v5.7.0"
+    source: github/kubernetes-sigs/kustomize
+    label: release
+  - item_id: 31620404a7808366f0abc44c9e9a0c3929a46950aba35250c516721b585aefc8
+    title: "kyverno 1.17"
+    source: eol/kyverno
+    label: eol
+    note: "endoflife.date cycle record (not yet EOL)"
+  - item_id: e6faf69c2d960f50ecd5d55373c558a6ad0261ea3bce2494a184c795eaf00e4d
+    title: "Istio 1.29.0-rc.3"
+    source: github/istio/istio
+    label: release
+  - item_id: f32f89f90ffa4e18cf907d127b99a1a97bce9d30f763df73a29c9d4415ce2150
+    title: "v1.20.0-rc.1"
+    source: github/kyverno/kyverno
+    label: release
+  - item_id: d29783e9c31f81cd9868d3c7c0050e94efd91b7650a0b0ca8711226132d5fd77
+    title: "v3.18.2"
+    source: github/open-policy-agent/gatekeeper
+    label: release
+  - item_id: 1c80a8fd13404e74cf5410ecc70ab33f9aaa51c40f391ba46142aec7144bc6db
+    title: "0.44.0-rc2"
+    source: github/falcosecurity/falco
+    label: release
+  - item_id: 48515155053d4f4fa5f78b93bdf58f27c2f0caed53e4a74458393f0746bfacd3
+    title: "v3.2.0-rc4"
+    source: github/argoproj/argo-cd
+    label: release
+  - item_id: 46af9030f047e807c55909507dc6c408737d5be6c401cdecd21e9b3a4f18ac97
+    title: "v1.17.0-rc.3"
+    source: github/kyverno/kyverno
+    label: release
+  - item_id: cd931a8b95446ad44a91fa9c841b05a732702b4b495da5bdddc366813f6de774
+    title: "CNCF and SlashData Report Finds Cloud Native Community Reaches Nearly 20 Million Developers"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: c089d2fbc3ddb5befe0d67a6e69892e94f18fab030351722443f0f395ee65ede
+    title: "api/v0.19.0"
+    source: github/kubernetes-sigs/kustomize
+    label: release
+  - item_id: 2a65264b28cbbd1db09953ac3c901c57cb59b52482c9cafbb36f1aadc0d30d22
+    title: "Release v0.7.1"
+    source: github/cel-expr/cel-spec
+    label: release
+  - item_id: be19c0e921766aa586abb9ea0d1589bd8b67883108f4ffa5ef42353f999a2bd1
+    title: "containerd 2.2.0-beta.0"
+    source: github/containerd/containerd
+    label: release
+  - item_id: 69ac1014e47f2fa555348aead09c807d0ce823c3da531f67bf99353d71ced043
+    title: "3.8.1 / 2025-12-16"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: d8b3d7625dc57e5e8b798a1fb1a0d1a435cb905fa3da6a32fa5c4daf9c745fd1
+    title: "3.5.1 / 2026-01-07"
+    source: github/prometheus/prometheus
+    label: release
+  - item_id: 37bfcba7a838fae375dde611473c6c7545474e991c9e439e3d7fff441cef5e37
+    title: "containerd API 1.11.0"
+    source: github/containerd/containerd
+    label: release
+  - item_id: f905c80cbafcabf6cd1960765367c4fde705ad182f77164d7e42568fe6395efb
+    title: "Istio 1.30.0-beta.0"
+    source: github/istio/istio
+    label: release
+  - item_id: befd3a469a0e3f9e5beb03d15309a0a579dd32aa8b2b8b61c9feb856ae357927
+    title: "kyaml/v0.21.2"
+    source: github/kubernetes-sigs/kustomize
+    label: release
+  - item_id: d484fcab307c16fb1f96e07cd7ec1d7bd895215e36aa727e815da7eb37fd0a39
+    title: "Announcing Istio 1.29.5"
+    source: rss/istio-news
+    label: release
+  - item_id: c962c42374af9a7fd8d87bec6d306a912d352ccfc55adfa078f60fb931eddace
+    title: "Helm v3.21.3"
+    source: github/helm/helm
+    label: release
+  - item_id: 82432ecc2ee88590374aad1eb728a42cec4e89b99907adab56cba2fa92e9b367
+    title: "containerd 1.7.34"
+    source: github/containerd/containerd
+    label: release
+  - item_id: 146e518b73c7e1c27184315c8ece5d66713859787cddf303df81b8cfb39b6c7c
+    title: "v3.6.18"
+    source: github/etcd-io/etcd
+    label: release
+  - item_id: f28e08b27854b6509848f210f97ed95ef944911b6a6ef00290e4da959ecf36d8
+    title: "v3.6.7"
+    source: github/etcd-io/etcd
+    label: release
+  - item_id: c3ae9d0543d4024f9aa4bd755a4c784831125cf559747e9ceaba21128795e9aa
+    title: "v1.16.5"
+    source: github/cert-manager/cert-manager
+    label: security
+    note: "patch release mainly for dependency vulnerabilities"
+  - item_id: de90050627361a7bf824565a173652e2babb0f759568305c514a04fbba7bbe78
+    title: "envoy 1.9"
+    source: eol/envoy
+    label: eol
+  - item_id: 2f9ea62bc52999199cd7e3fe2eb2eb646e37fae14cdba010228b6c768a9dd704
+    title: "envoy 1.26"
+    source: eol/envoy
+    label: eol
+  - item_id: 055cef0aafd2ad964b31d41ea9c95f81c1b1fd4b2347e407fba4936300944f4b
+    title: "envoy 1.29"
+    source: eol/envoy
+    label: eol
+  - item_id: fa629fa7ed0b82dfd4d1db2398607e017a5b5a90e9824ee436affff597e7f07d
+    title: "istio 1.20"
+    source: eol/istio
+    label: eol
+  - item_id: f0c71ba0c96db84ca02707d4b6c56b3599732f059de4973f88df8513c4ae8a85
+    title: "Kubernetes v1.37: Metrics API graduates to stable"
+    source: rss/kubernetes-blog
+    label: feature
+  - item_id: 74b23a7b3a6b8a14763249b8e488a3f8feb0d43dfba564a3e135abcd571a4749
+    title: "google-kubernetes-engine 1.35"
+    source: eol/google-kubernetes-engine
+    label: eol
+  - item_id: e67360cc9ca8a73d79e4b7d1bc3e6d950761dd93e412a3b3087ffa4b12375076
+    title: "istio 1.11"
+    source: eol/istio
+    label: eol
+  - item_id: 9523608a359ad9e5dde03f446e7da80e9a629a7531e982275a4942dd6c945313
+    title: "Ingress NGINX Retirement: What You Need to Know"
+    source: rss/kubernetes-blog
+    label: deprecation
+    note: "retirement notice"
+  - item_id: 0b3c8396a927a33f1a419ae1c33802033feeb82b4c8812d8662d5199dd722c00
+    title: "google-kubernetes-engine 1.19"
+    source: eol/google-kubernetes-engine
+    label: eol
+  - item_id: 57743025b834a6b1d04c605ea01def5df6e0327ad23c1734fd6e7aba08d4bcb8
+    title: "kyverno 1.10"
+    source: eol/kyverno
+    label: eol
+  - item_id: 7ec6fa2f05e4fbfc4a73331779cf70e0936df9390d3e3b8f59e3752d14ffe09c
+    title: "envoy 1.14"
+    source: eol/envoy
+    label: eol
+  - item_id: 253ac38689bb3d4e39f350b19280ea37e3b406942fb261dd45839ad1b513a8d1
+    title: "google-kubernetes-engine 1.21"
+    source: eol/google-kubernetes-engine
+    label: eol
+  - item_id: dff65fbde92e19eccd2fa8c58f5201a5ab11fded8e4af281c59bcb8486011ed2
+    title: "cert-manager 1.11"
+    source: eol/cert-manager
+    label: eol
+  - item_id: 86c9ab58abdcef54ad12a1d6a812cff0c2c20a1ba8e10812144b2e38bf589cf4
+    title: "argo-cd 3.0"
+    source: eol/argo-cd
+    label: eol
+  - item_id: 177c458328a0ce2c2a48594cd388a5dad3df857a52edca55836d29f2b8c25ac5
+    title: "v3.2.6"
+    source: github/argoproj/argo-cd
+    label: release
+  - item_id: 66a66f53677c9663491f530b8fdd6389fb8c2470697144dc3bf58b9f370feaa6
+    title: "Rebuilding a 2,500-VM test lab on KubeVirt: Keeping IPMI provisioning with KubeVirtBMC"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: 827a92e71a06bfdc838b8d4b9a37fcb2808205a28c62fcf12eb336d111041b7b
+    title: "Spotlight on Policy Working Group"
+    source: rss/kubernetes-blog
+    label: blog
+  - item_id: 365d24945a7c2536a815a0e4077533eec15dc603dd69cae455a199955c016dd1
+    title: "v3.1.12"
+    source: github/argoproj/argo-cd
+    label: release
+  - item_id: 1a24a0429e8a5cc82adc601fe854b5cf02e5108cf9aa2d4dccf6b9bd8f7e5f58
+    title: "Blog: Introducing Falco 0.37.0"
+    source: rss/falco-blog
+    label: release
+  - item_id: f864df9e26e05eabb936a866c39eb6e4ab49d6bb13075279c568499607a3508a
+    title: "Kyverno is a platform primitive, not a security tool"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: b386514e650c7525062aacde08696c1e656d33df9e8b549fd50549176432b4be
+    title: "Week Ending August 02, 2026"
+    source: rss/lwkd
+    label: blog
+  - item_id: f4ae61388572a1752f1f855d5f0a9fcd684606ca7acfc42eeb9ab4b796a69463
+    title: "Kubernetes for platform teams: Leveraging k0s and k0rdent"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: 160fec141caa5be0b28ff0b072bac1fe1e962d3d2f7463eb3f4ea29755af64e2
+    title: "v3.3.3"
+    source: github/argoproj/argo-cd
+    label: release
+  - item_id: f5d13fd82e580cb952750997eeb7e647d1bb91af7ee3779c85327d261ef772c4
+    title: "Japan’s CNCF DevStats 2025"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: 750011eeecfdb1d08f846c95927279580fb7b5955897e6543901d4d23c57aeef
+    title: "Blog: Falco plugin for collecting AKS audit logs"
+    source: rss/falco-blog
+    label: feature
+  - item_id: 463b867fc419b79e3e5e6c568bdaa8efdd58b2467934aeedc9941ab1573d276e
+    title: "Blog: Introducing Falco Talon v0.1.0"
+    source: rss/falco-blog
+    label: release
+    note: "launch of a new tool (v0.1.0)"
+  - item_id: 5c6c3b2afa472781ab3be24a61f305bd1575682a7a81afec6339c2e5292d38c1
+    title: "Avoiding Zombie Cluster Members When Upgrading to etcd v3.6"
+    source: rss/kubernetes-blog
+    label: blog
+  - item_id: 88f9f24660ce1a781a5ecf53164c8d419a7b806ed5ee8a029ae004b49d7153e1
+    title: "Headlamp in 2025: Project Highlights"
+    source: rss/kubernetes-blog
+    label: blog
+  - item_id: ca0cd481b427087cd892dc381a8da7614efabd56d9497cf1f13d79090dee07e3
+    title: "v1.8.5"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: 9022f354997b7734394d9cf7cf9a6181c6aa7dd1b1515ed11708a3a1ef423041
+    title: "Announcing the 2025 Steering Committee Election Results"
+    source: rss/kubernetes-blog
+    label: blog
+  - item_id: ead72eee0b3b7c8d91fa75c1a839a1a1e79154c8460569019fc13d884a49d97a
+    title: "0.41.3"
+    source: github/falcosecurity/falco
+    label: release
+  - item_id: c65d90b531cc6dfebc0d1f3ac3efda51b05a12910820e2f64bd4b2797ed5ae5c
+    title: "v1.15.2"
+    source: github/kyverno/kyverno
+    label: release
+  - item_id: 7cf3c1053486c0d46dadcd75273b69fe31ad710e8fe88e2234c7b6cd4b98b4ab
+    title: "v0.170.1"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: 3e8ad8599df39f0052b2fc1692c788e35fce765b5b7669161b7634c95dd9de98
+    title: "Bitnami image removal from ECR Public"
+    source: rss/aws-containers
+    label: deprecation
+  - item_id: 0af1f05cd11eb7c9841ed59d5dcaa1ecd95df4074e134eda5d91e1c993e0a4b7
+    title: "Three TAG leads walk into the TOC"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: 5d515298e93d98f3ce0369f2869988a9880708f546f85230e9e9a1d342365b71
+    title: "v1.20.2"
+    source: github/cert-manager/cert-manager
+    label: release
+  - item_id: 49fbd0ec901eaacfc1dda7a623b60a4f719fad63a9151b5139d114ff4567c104
+    title: "0.44.0"
+    source: github/falcosecurity/falco
+    label: release
+  - item_id: 815a84924196976fd15d55f21c54d585cea35d573704db474dced27dd6b17453
+    title: "v1.7.4"
+    source: github/helmfile/helmfile
+    label: release
+  - item_id: 50a84c7a0bb6df448766c5c3def032768a7c94b4a88c4c50658864394bf787d0
+    title: "Announcing Istio 1.27.2"
+    source: rss/istio-news
+    label: release
+  - item_id: 1b384ca74d6c92b21d3db661d919ad86d98c3968bf0403aaf04e96cb61a27a60
+    title: "v0.26.0"
+    source: github/cel-expr/cel-spec
+    label: release
+  - item_id: 6ca0afc68e8f2c0e277ba533e1c2072b744eb3291735474b629e9e8660059dd1
+    title: "Migrating from NGINX Ingress to ALB: Handling oauth2-proxy"
+    source: rss/aws-containers
+    label: blog
+  - item_id: 9e819b47ad4be143b4894f48a78a9ca97d90a8efcb535f5cd0b81c1435c8faef
+    title: "Helm 3 End of Life"
+    source: rss/helm-blog
+    label: deprecation
+    note: "end-of-life notice"
+  - item_id: 6d3468ba11c958e73d3951490c40c60d2c5f0e1dcd98ad959c7a1908dfcf1b0a
+    title: "Announcing Ingress2Gateway 1.0: Your Path to Gateway API"
+    source: rss/kubernetes-blog
+    label: release
+    note: "tool release announcement"
+  - item_id: e7b5e79c36ec3170ebf77a92ea3f2027996b9e2a59318a6f0e8e28e9524fc114
+    title: "Week Ending September 6, 2026"
+    source: rss/lwkd
+    label: blog
+  - item_id: 74ae4cbd920cbe6ac4a95c6d6550b0f2079e4bb98068bb31fe37d52dd502b7ff
+    title: "Ingress NGINX: Statement from the Kubernetes Steering and Security Response Committees"
+    source: rss/kubernetes-blog
+    label: deprecation
+    note: "retirement notice"
+  - item_id: d35b83eb625bd4d4009b88d3d1be1469ce82f08caa4c3e64ab8613ff028e04e6
+    title: "Blog: Falco Weekly 46 - 2023"
+    source: rss/falco-blog
+    label: blog
+  - item_id: 7748fb3edb939f7c51cc7646cb123555b254812df2ee84a34d1cc4e9aa3516b0
+    title: "From Ingress NGINX to Higress: migrating 60+ resources in 30 minutes with AI"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: bf04b58638cb2dd7d10f627ce583162e5c0cf46157a4a64267362afc348152c2
+    title: "How to get engineering time back from Kubernetes upgrades"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: d2bb6cbcb6f6f998c0cc62692b9dde8b7bba8a35aa01e448c489481711be3ec9
+    title: "ingress-nginx to Envoy Gateway migration on CNCF internal services cluster"
+    source: rss/cncf-blog
+    label: blog
+  - item_id: bf81cd49b8a31a72598b2bfdb0c4abd108213995371fd14d23514eed705f9979
+    title: "Announcing the end-of-support for the AWS Copilot CLI"
+    source: rss/aws-containers
+    label: deprecation
+    note: "end-of-support notice"
+  - item_id: 03c65c5665dd72f704f7cb5df4bd4004d0caff5c64d5bc2096b04b30c7d1ee80
+    title: "kpt v1.0.0 is released"
+    source: rss/cncf-blog
+    label: release
+  - item_id: 334fd53d285def17040f7f907973c7fcbc19543c6e80f3a06b62a5a7888d7d64
+    title: "Blog: Introducing Falco 0.44.0"
+    source: rss/falco-blog
+    label: release
+    note: "release announcement, leads with completed removals (borderline)"
+  - item_id: ce8e6e084206984ab8a81e28c65f85a0fe488388fff290162b3cb7b645cc4b26
+    title: "Week Ending July 05, 2026"
+    source: rss/lwkd
+    label: blog

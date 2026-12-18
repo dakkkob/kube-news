@@ -76,10 +76,16 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   the alerts page shows no EOL notices despite its caption. Decide whether they belong there
   (136 cycle records would crowd it; maybe only recent / upcoming EOLs), then fix or drop the flag.
 - [ ] **Gold eval set.** Hand-label ~150–200 items as a fixed classifier test set, so metrics
-  measure real accuracy instead of agreement with silver labels. Started: 48 items in
-  `evals/classifier_gold.yaml` (all former zero-shot `deprecation` labels, so skewed; extend with
-  a random sample per class). Manual labels are currently trainable: once the set is used for
-  evaluation, hold it out of training (`is_trainable`), else the metric leaks.
+  measure real accuracy instead of agreement with silver labels. **167 items** in
+  `evals/classifier_gold.yaml` (2026-12-18): the 48 former `deprecation` labels + a stratified
+  random sample of 119 (reviewed by the owner, no overrides). Labels: release 77, blog 29,
+  security 18, feature 16, deprecation 14, eol 13. Only 61/119 (51%) of the sample agreed with
+  the stored label. Rules: security-fix patch releases are `security`; retirement / EOL posts
+  are `deprecation`; `eol` is endoflife.date cycle records. Remaining:
+  1. Evaluation script: current model vs gold set (per-class report), logged to MLflow.
+  2. Hold `manual` labels out of training once that runs (`is_trainable`), else the metric leaks.
+  3. Use it as the retrain quality gate (below). `feature` / `deprecation` / `eol` are thin
+     (13–16 items): grow them first if per-class numbers matter.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.
