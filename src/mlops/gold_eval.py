@@ -74,3 +74,52 @@ def format_report(name: str, result: dict[str, Any]) -> str:
     for label, row in zip(LABELS, result["confusion"]["matrix"], strict=True):
         lines.append(f"{label:<17}" + " ".join(f"{n:>5}" for n in row))
     return "\n".join(lines)
+
+
+GATE_METRICS = [("accuracy", "Accuracy"), ("f1_macro", "Macro F1")]
+
+
+def quality_gate(
+    candidate: dict[str, Any], current: dict[str, Any] | None
+) -> tuple[bool, list[str]]:
+    """Retrain gate: the candidate must be no worse than the current model on the gold set.
+
+    Compares accuracy and macro F1 (ties pass). Passes when there is no current model to
+    compare with. Returns (passed, one reason per metric).
+    """
+    if current is None:
+        return True, ["no current model to compare with"]
+    reasons = []
+    passed = True
+    for key, name in GATE_METRICS:
+        new, cur = candidate[key], current[key]
+        ok = new >= cur
+        passed &= ok
+        reasons.append(f"{name} {new:.3f} {'≥' if ok else '<'} current {cur:.3f}")
+    return passed, reasons
+
+
+def _comparison_values(result: dict[str, Any] | None) -> list[str]:
+    """One table column: gate metrics, weighted F1, F1 per class, unknown count."""
+    if result is None:
+        return ["n/a"] * (len(GATE_METRICS) + len(LABELS) + 2)
+    values = [f"{result[key]:.3f}" for key, _ in GATE_METRICS]
+    values.append(f"{result['f1_weighted']:.3f}")
+    values += [f"{result['per_class'][label]['f1-score']:.2f}" for label in LABELS]
+    values.append(str(result["unknown"]))
+    return values
+
+
+def format_comparison_md(
+    candidate: dict[str, Any], current: dict[str, Any] | None, current_name: str = "current"
+) -> str:
+    """Markdown table, candidate vs current on the gold set, for the retrain PR."""
+    names = [name for _, name in GATE_METRICS] + ["Weighted F1"]
+    names += [f"F1 `{label}` ({int(candidate['per_class'][label]['support'])})" for label in LABELS]
+    names.append("Predicted `unknown`")
+    lines = [f"| Metric | New | {current_name} |", "|--------|-----|---------|"]
+    for name, new, cur in zip(
+        names, _comparison_values(candidate), _comparison_values(current), strict=True
+    ):
+        lines.append(f"| {name} | {new} | {cur} |")
+    return "\n".join(lines)
