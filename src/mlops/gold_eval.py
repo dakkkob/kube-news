@@ -21,7 +21,7 @@ UNKNOWN = "unknown"
 
 def load_gold(path: Path = GOLD_FILE) -> list[dict[str, Any]]:
     """The gold items: item_id, title, source, label (and an optional note)."""
-    items = yaml.safe_load(path.read_text())["items"]
+    items: list[dict[str, Any]] = yaml.safe_load(path.read_text())["items"]
     bad = [i["item_id"] for i in items if i["label"] not in LABELS]
     if bad:
         raise ValueError(f"Gold items with unknown labels: {bad}")
