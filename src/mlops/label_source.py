@@ -4,6 +4,8 @@
 
 - ``ingestion``      label set by the ingestion flow (CVE feed -> security, EOL cycles -> eol)
 - ``zero-shot``      zero-shot BART-MNLI (the process flow's fallback, scripts/reclassify_all.py)
+- ``gpt-4o-mini``    LLM training labels (scripts/llm_relabel.py, src/processing/llm_labeller.py):
+                     far closer to the gold set than zero-shot for RSS items
 - ``distilbert-vN``  the fine-tuned classifier, model version N
 - ``manual``         hand-checked gold set (``evals/classifier_gold.yaml``,
                      scripts/apply_gold_labels.py): held out of training, it is the test set
@@ -21,13 +23,15 @@ from typing import Any
 INGESTION = "ingestion"
 ZERO_SHOT = "zero-shot"
 MANUAL = "manual"
+LLM = "gpt-4o-mini"
 MODEL_PREFIX = "distilbert-"
 
 # Not MANUAL: the gold set measures the models, so no model may be trained on it
-TRAINABLE_SOURCES = frozenset({INGESTION, ZERO_SHOT})
+TRAINABLE_SOURCES = frozenset({INGESTION, ZERO_SHOT, LLM})
 
-# Labels a relabelling run (scripts/reclassify_all.py) must leave alone
-FIXED_SOURCES = frozenset({INGESTION, MANUAL})
+# Labels a zero-shot relabelling run (scripts/reclassify_all.py) must leave alone. LLM labels
+# too: on gold RSS items they score 0.79 accuracy, zero-shot at best 0.47.
+FIXED_SOURCES = frozenset({INGESTION, MANUAL, LLM})
 
 # Items stored before label_source existed: everything processed from this date on was
 # labelled by the fine-tuned model (v1 went live on the EC2 worker on 2026-03-31);
