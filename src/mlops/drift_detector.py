@@ -1,7 +1,7 @@
 """Drift detection for the kube-news classifier.
 
 Two signals:
-1. Confidence drift — 7-day avg confidence vs stored baseline.
+1. Confidence drift — 7-day avg confidence of the deployed model vs that model's baseline.
 2. Embedding drift — PSI on PCA-reduced document vectors vs baseline.
 """
 
@@ -17,6 +17,8 @@ from typing import Any
 import numpy as np
 
 from src.config import AWS_REGION, S3_BUCKET
+from src.mlops.label_source import label_source, model_label_source
+from src.processing.model_loader import current_model_version
 from src.storage.dynamodb_client import (
     get_drift_baseline,
     query_classified_items,
@@ -27,6 +29,8 @@ from src.storage.dynamodb_client import (
 logger = logging.getLogger(__name__)
 
 CONFIDENCE_THRESHOLD = 0.05
+# A new model's confidence baseline is the mean of its first predictions: at least this many
+MIN_BASELINE_SAMPLES = 30
 PSI_THRESHOLD = 0.2
 PSI_BINS = 10
 PCA_COMPONENTS = 10
@@ -130,15 +134,31 @@ def _load_pca_baseline_from_s3() -> dict[str, np.ndarray] | None:
 # ---------------------------------------------------------------------------
 
 
+def _model_confidences(source: str, days: int) -> list[float]:
+    """Confidences of the predictions ``source`` (e.g. ``distilbert-v6``) made in the last N days.
+
+    Other labels are left out: ingestion labels (no confidence), zero-shot relabels and
+    earlier models' predictions. Each model has its own confidence scale (zero-shot
+    ~0.48, v5 ~0.86), so averaging a mix measures the mix, not drift.
+    """
+    items = query_classified_items(days=days, min_confidence=0.0, limit=100_000)
+    return [
+        float(item["confidence"])
+        for item in items
+        if item.get("confidence") and label_source(item) == source
+    ]
+
+
 def check_confidence_drift(days: int = 7) -> DriftResult:
-    """Compare recent average confidence to the stored baseline."""
+    """Compare the deployed model's recent average confidence to its own baseline.
+
+    The baseline belongs to one model (stored with its ``label_source``). After a model
+    change, the new model's first ``MIN_BASELINE_SAMPLES`` predictions become its baseline;
+    until it has made that many, there is no drift verdict.
+    """
     now = datetime.now(UTC).isoformat()
 
-    items = query_classified_items(days=days, min_confidence=0.0, limit=1000)
-    # Items labelled at ingestion (e.g. CVEs) have no classifier confidence; counting
-    # them as 0 would drag the average down whenever such a batch arrives.
-    items = [item for item in items if item.get("confidence")]
-    if not items:
+    def no_verdict(**details: Any) -> DriftResult:
         return DriftResult(
             check_type="confidence",
             current_value=0.0,
@@ -146,33 +166,54 @@ def check_confidence_drift(days: int = 7) -> DriftResult:
             threshold=CONFIDENCE_THRESHOLD,
             is_drifted=False,
             timestamp=now,
-            details={"error": "no_recent_items"},
+            details=details,
         )
 
-    confidences = [float(item["confidence"]) for item in items]
-    current_avg = float(np.mean(confidences))
+    version = current_model_version()
+    if not version:
+        return no_verdict(error="no_model_deployed")
+    source = model_label_source(version)
 
     baseline = get_drift_baseline("confidence")
-    if baseline is None:
-        # No baseline yet — save current as baseline, no drift
+    if baseline is None or baseline.get("label_source") != source:
+        reference = _model_confidences(source, days=36_500)  # all of the model's predictions
+        if len(reference) < MIN_BASELINE_SAMPLES:
+            logger.info(
+                "Collecting confidence baseline for %s: %d of %d predictions",
+                source,
+                len(reference),
+                MIN_BASELINE_SAMPLES,
+            )
+            return no_verdict(
+                action="collecting_baseline", model=source, sample_count=len(reference)
+            )
+        baseline_avg = float(np.mean(reference))
         save_drift_baseline(
             "confidence",
             {
-                "mean_confidence": str(current_avg),
-                "sample_count": str(len(items)),
+                "mean_confidence": str(baseline_avg),
+                "sample_count": str(len(reference)),
+                "label_source": source,
+                "created_at": now,
             },
         )
+        logger.info("Created confidence baseline for %s: %.4f", source, baseline_avg)
         return DriftResult(
             check_type="confidence",
-            current_value=current_avg,
-            baseline_value=current_avg,
+            current_value=round(baseline_avg, 4),
+            baseline_value=round(baseline_avg, 4),
             threshold=CONFIDENCE_THRESHOLD,
             is_drifted=False,
             timestamp=now,
-            details={"action": "baseline_created", "sample_count": len(items)},
+            details={"action": "baseline_created", "model": source, "sample_count": len(reference)},
         )
 
-    baseline_avg = float(baseline.get("mean_confidence", "0"))
+    confidences = _model_confidences(source, days=days)
+    if not confidences:
+        return no_verdict(error="no_recent_items", model=source)
+
+    current_avg = float(np.mean(confidences))
+    baseline_avg = float(baseline["mean_confidence"])
     delta = baseline_avg - current_avg
     is_drifted = delta > CONFIDENCE_THRESHOLD
 
@@ -183,10 +224,7 @@ def check_confidence_drift(days: int = 7) -> DriftResult:
         threshold=CONFIDENCE_THRESHOLD,
         is_drifted=is_drifted,
         timestamp=now,
-        details={
-            "delta": round(delta, 4),
-            "sample_count": len(items),
-        },
+        details={"delta": round(delta, 4), "sample_count": len(confidences), "model": source},
     )
 
     # Persist to drift-metrics table
@@ -198,7 +236,8 @@ def check_confidence_drift(days: int = 7) -> DriftResult:
             "baseline_value": str(round(baseline_avg, 4)),
             "delta": str(round(delta, 4)),
             "is_drifted": str(is_drifted).lower(),
-            "sample_count": str(len(items)),
+            "sample_count": str(len(confidences)),
+            "label_source": source,
         },
     )
 

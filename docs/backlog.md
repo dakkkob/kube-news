@@ -30,11 +30,12 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 
 ## Classifier / MLOps loop
 
-- [ ] **Confidence drift can't fire.** The stored baseline (`drift-metrics`, `confidence_baseline`)
-  is 0.16 from 113 items, probably from the zero-shot era; DistilBERT models score ~0.7 on
-  average (v6 0.70, v5 0.79 on the gold items). Drift fires only when the 7-day average drops
-  more than 0.05 below the baseline, so it never will. Reset the baseline per deployed model
-  (e.g. on CURRENT_MODEL change), or compare against the model's own gold-set average.
+- [x] ~~Confidence drift can't fire~~: the baseline (0.16) dated from the zero-shot era, and the
+  7-day average mixed zero-shot relabels (~0.48) with v5's predictions (~0.86), so it rose
+  from 0.48 to 0.86 in two weeks as the mix changed. Now only the deployed model's own
+  predictions count, and the baseline is per model: a new model's first 30 predictions
+  (`MIN_BASELINE_SAMPLES`) become its baseline, no verdict until then (dashboard says so).
+  v5 made ~10 predictions per boot, so v6 should have a baseline within a week (~2026-12-25).
 
 - [ ] **v1 collapsed onto `security`; deprecation flagging dead since 2026-03-31.**
   Audit 2026-12-09 (v1 run locally over all 1952 stored items):

@@ -31,6 +31,20 @@ def _parse_s3_prefix(s3_uri: str) -> str:
     return parts[1] if len(parts) > 1 else ""
 
 
+def current_model_version() -> str | None:
+    """Version of the configured model (e.g. ``v6``), without downloading it.
+
+    The name of the CLASSIFIER_MODEL_PATH directory if set, else the last part of the
+    CURRENT_MODEL URI. None if no model is configured.
+    """
+    if CLASSIFIER_MODEL_PATH:
+        return Path(CLASSIFIER_MODEL_PATH).name or None
+    s3_uri = _read_current_model_s3_uri()
+    if not s3_uri:
+        return None
+    return _parse_s3_prefix(s3_uri).rstrip("/").split("/")[-1] or None
+
+
 def ensure_model_downloaded() -> str | None:
     """Ensure the current model is downloaded locally.
 

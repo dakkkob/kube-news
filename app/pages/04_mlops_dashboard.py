@@ -10,7 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import streamlit as st  # noqa: E402
 
 from src.config import configured_sources  # noqa: E402
+from src.mlops.drift_detector import MIN_BASELINE_SAMPLES  # noqa: E402
+from src.mlops.label_source import model_label_source  # noqa: E402
+from src.processing.model_loader import current_model_version  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
+    get_drift_baseline,
     latest_published_at,
     query_classified_items,
     query_drift_metrics,
@@ -46,6 +50,29 @@ st.markdown("---")
 # ---------------------------------------------------------------------------
 
 st.markdown("### Confidence Drift")
+
+# The baseline belongs to one model: a new model's first predictions become its baseline
+try:
+    version = current_model_version()
+    conf_baseline = get_drift_baseline("confidence")
+    if (
+        version
+        and conf_baseline
+        and conf_baseline.get("label_source") == model_label_source(version)
+    ):
+        st.caption(
+            f"Only {version}'s own predictions are counted. Baseline "
+            f"{float(conf_baseline['mean_confidence']):.3f}: the mean of its first "
+            f"{conf_baseline.get('sample_count', '?')} predictions."
+        )
+    elif version:
+        st.info(
+            f"Collecting a confidence baseline for {version}: the mean of its first "
+            f"{MIN_BASELINE_SAMPLES} predictions. No drift verdict until then; the chart "
+            "below is from earlier models."
+        )
+except Exception as e:
+    st.warning(f"Failed to load the confidence baseline: {e}")
 
 with st.spinner("Loading confidence metrics..."):
     try:

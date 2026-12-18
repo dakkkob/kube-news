@@ -175,6 +175,11 @@ average was 0.75 and this week it drops to 0.60 (delta > 0.05 threshold), the mo
 is seeing content it wasn't trained on — like a weather forecaster trained on European
 weather being asked about monsoons. **Retrain because the model is struggling.**
 
+Only the deployed model's own predictions count (`label_source = distilbert-vN`): zero-shot
+relabels and earlier models have their own confidence scales (zero-shot ~0.48, v5 ~0.86), so
+averaging a mix would measure the mix. The baseline belongs to one model: after a model change,
+the new model's first 30 predictions become its baseline, and there is no verdict until then.
+
 **Embedding drift (PSI)** — "Has the model's input changed?"
 
 PSI (Population Stability Index) compares the distribution of document embeddings
