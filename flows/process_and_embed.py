@@ -77,7 +77,7 @@ def classify_items(items: list[dict]) -> list[dict]:
             item["confidence"] = 0.0
             continue
 
-        result = classify_text(doc)
+        result = classify_text(doc, source_type=item.get("source_type"))
         item["label"] = result["label"]
         item["confidence"] = result["confidence"]
         item["label_source"] = result.get("label_source")

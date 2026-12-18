@@ -108,6 +108,18 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      all 26 flagged items and all 24 keyword matches are gold items. Stored labels are not
      relabelled with v6 (only new items get v6 labels): on the sample, stored labels agreed
      with gold 51% of the time, v6 49%, so a relabel would not obviously help.
+  5. [x] **`release` predicted as `feature`** (v6: 29 of 77 releases). Cause: the silver labels
+     call 321 GitHub releases `feature` (gold: 0 of 80). Fix: source-type label rule
+     (`src/processing/label_policy.py`), a GitHub release is `security` if that's the top
+     class, else `release`; applied in the classifier, `reclassify_all.py`, the gold eval /
+     retrain gate, and to training labels. v6 on gold: accuracy 0.485 → 0.725, macro F1
+     0.534 → 0.658 (`release` F1 0.45 → 0.89). Caveat: rule chosen after seeing the gold set.
+     Stored labels: `scripts/backfill_release_labels.py` (406 GitHub releases → `release`).
+  6. [ ] **Next biggest error: `blog` predicted as `feature`** (v6: 16 of 29 blog posts). Same
+     cause: the silver labels call 382 RSS items `feature` and only 19 `blog` (gold RSS: 29 blog,
+     5 feature). No clean source rule here (RSS has every class), so it needs better training
+     labels for RSS, e.g. a second gold-style pass or a zero-shot prompt with a "blog post /
+     newsletter" candidate label.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.

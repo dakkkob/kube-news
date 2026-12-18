@@ -50,7 +50,7 @@ from transformers import (
     TrainingArguments,
 )
 
-from models.classifier.eval_gold import gold_documents, predict
+from models.classifier.eval_gold import gold_inputs, predict
 from src.config import (
     AWS_REGION,
     CLASSIFIER_S3_PREFIX,
@@ -66,6 +66,7 @@ from src.mlops.gold_eval import (
     score,
 )
 from src.mlops.label_source import is_trainable, label_source
+from src.processing.label_policy import policy_label
 from src.processing.model_loader import ensure_model_downloaded
 from src.processing.text_cleaner import build_document
 from src.storage.dynamodb_client import query_classified_items
@@ -113,7 +114,8 @@ def _load_training_data() -> tuple[list[str], list[int]]:
     labels: list[int] = []
 
     for item in items:
-        label_str = item.get("label", "")
+        # Same source-type rule as at inference: silver labels call many releases `feature`
+        label_str = policy_label(item.get("label", ""), item.get("source_type"))
         if label_str not in LABEL2ID:
             continue
 
@@ -284,8 +286,10 @@ def train() -> None:
     # Gold set texts and the current model's gold score, while AWS credentials are valid
     gold = load_gold()
     gold_labels = [g["label"] for g in gold]
-    gold_docs = gold_documents(gold)
-    current_gold = score(gold_labels, predict(current[1], gold_docs)) if current else None
+    gold_docs, gold_sources = gold_inputs(gold)
+    current_gold = (
+        score(gold_labels, predict(current[1], gold_docs, gold_sources)) if current else None
+    )
     if current_gold:
         logger.info("Current model on gold:\n%s", format_report(current[0], current_gold))
 
@@ -406,7 +410,7 @@ def train() -> None:
         json.dump(LABEL2ID, f, indent=2)
 
     # Quality gate: new vs current on the hand-checked gold set
-    candidate_gold = score(gold_labels, predict(MODEL_DIR, gold_docs))
+    candidate_gold = score(gold_labels, predict(MODEL_DIR, gold_docs, gold_sources))
     gold_report = format_report("new", candidate_gold)
     logger.info("New model on gold:\n%s", gold_report)
     gate_passed, gate_reasons = quality_gate(candidate_gold, current_gold)

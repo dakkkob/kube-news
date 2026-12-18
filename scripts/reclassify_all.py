@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.mlops.label_source import FIXED_SOURCES, ZERO_SHOT, label_source  # noqa: E402
 from src.processing.deprecation_rule import is_deprecation  # noqa: E402
+from src.processing.label_policy import apply_label_policy  # noqa: E402
 from src.processing.text_cleaner import build_document  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
     _get_table,
@@ -102,13 +103,17 @@ def _with_documents(db_items: list[dict]) -> Iterator[tuple[dict, str]]:
         yield from zip(db_items, pool.map(_document, db_items), strict=True)
 
 
-def _classify(classifier: Any, text: str) -> tuple[str, float]:
+def _classify(classifier: Any, text: str, source_type: str | None) -> tuple[str, float]:
     result = classifier(text[:1500], CANDIDATE_LABELS, multi_label=False)
+    scores = {
+        LABEL_MAP.get(lab, lab): float(s)
+        for lab, s in zip(result["labels"], result["scores"], strict=True)
+    }
     top_label = LABEL_MAP.get(result["labels"][0], result["labels"][0])
     top_score = float(result["scores"][0])
     if top_score < THRESHOLD:
         top_label = "unknown"
-    return top_label, top_score
+    return apply_label_policy(top_label, top_score, scores, source_type)
 
 
 def main() -> None:
@@ -164,7 +169,7 @@ def main() -> None:
         try:
             for n, (db_item, text) in enumerate(_with_documents(to_classify), start=1):
                 if text.strip():
-                    label, score = _classify(classifier, text)
+                    label, score = _classify(classifier, text, db_item.get("source_type"))
                     row = {"item_id": db_item["item_id"], "label": label, "confidence": score}
                 else:
                     row = {"item_id": db_item["item_id"], "label": None, "confidence": None}
