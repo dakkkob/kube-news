@@ -8,6 +8,7 @@ from prefect import flow, task
 
 from src.mlops.mlflow_tracker import log_classification_batch
 from src.processing.classifier import classify_text
+from src.processing.deprecation_rule import is_deprecation
 from src.processing.embedder import embed_batch
 from src.processing.entity_extractor import extract_entities
 from src.processing.text_cleaner import build_document
@@ -132,7 +133,7 @@ def update_dynamo_labels(items: list[dict]) -> int:
 
         label = item.get("label", "unknown")
         confidence = float(item.get("confidence", 0.0))
-        is_dep = label == "deprecation"
+        is_dep = is_deprecation(label, item)  # model label or keyword rule
         is_sec = label == "security"
         entities = item.get("entities")
 

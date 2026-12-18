@@ -34,6 +34,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.mlops.label_source import INGESTION, ZERO_SHOT, label_source  # noqa: E402
+from src.processing.deprecation_rule import is_deprecation  # noqa: E402
 from src.processing.text_cleaner import build_document  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
     _get_table,
@@ -81,14 +82,18 @@ def _load_results(path: Path | None) -> dict[str, dict[str, Any]]:
     return results
 
 
-def _document(db_item: dict) -> str:
-    """Full text of an item (S3 body if available, else DynamoDB metadata)."""
-    full_item = dict(db_item)
+def _full_item(db_item: dict) -> dict:
+    """The item with its S3 body if available, else DynamoDB metadata only."""
     s3_key = db_item.get("s3_key", "")
     if s3_key:
         with contextlib.suppress(Exception):
-            full_item = get_item(s3_key)
-    return build_document(full_item)
+            return {**db_item, **get_item(s3_key)}
+    return dict(db_item)
+
+
+def _document(db_item: dict) -> str:
+    """Full text of an item (S3 body if available, else DynamoDB metadata)."""
+    return build_document(_full_item(db_item))
 
 
 def _with_documents(db_items: list[dict]) -> Iterator[tuple[dict, str]]:
@@ -208,6 +213,11 @@ def main() -> None:
     except Exception:
         logger.warning("Qdrant not available — will only update DynamoDB")
 
+    # The deprecation keyword rule reads the body, which the saved results don't keep
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        ids = [i["item_id"] for i in db_items]
+        full_items = dict(zip(ids, pool.map(_full_item, db_items), strict=True))
+
     written = 0
     for db_item in db_items:
         row = saved[db_item["item_id"]]
@@ -217,7 +227,7 @@ def main() -> None:
             item_id=row["item_id"],
             label=row["label"],
             confidence=row["confidence"],
-            is_deprecation=row["label"] == "deprecation",
+            is_deprecation=is_deprecation(row["label"], full_items[row["item_id"]]),
             is_security=row["label"] == "security",
             label_source=ZERO_SHOT,
         )
