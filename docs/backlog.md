@@ -30,7 +30,7 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
 
 ## Classifier / MLOps loop
 
-- [ ] **⚠ NEXT: v1 collapsed onto `security`; deprecation flagging dead since 2026-03-31.**
+- [ ] **v1 collapsed onto `security`; deprecation flagging dead since 2026-03-31.**
   Audit 2026-12-09 (v1 run locally over all 1952 stored items):
   - v1 predicts `security` 87%, `eol` 10%, `feature` 3%; never `release`, `blog`, `deprecation`.
     `is_deprecation` = label == `deprecation` (`flows/process_and_embed.py`), so no classified
@@ -57,12 +57,19 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      accuracy 0.81. Conclusion: the zero-shot `deprecation` labels are inconsistent (release
      notes such as containerd API 1.12.0-rc.0 / Prometheus 3.11.0 vs hundreds of similar
      `release` items), so no weighting can learn the class. Labels, not the model, are the limit.
-  4. **⚠ NEXT: keyword rule for `is_deprecation`** in the process flow, independent of the
-     model: title / opening text matching `deprecat`, `removal of`, `removed in`, `sunset`,
-     `end of support`, etc. First a dry run over current items (check against the 48
-     `deprecation` labels and titles like "Scheduling the removal of the kube-proxy IPVS
-     backend", "Deprecation and removal of Service ExternalIPs", the Sneak Peeks), then backfill.
+  4. [x] **Keyword rule for `is_deprecation`** (`src/processing/deprecation_rule.py`), used by
+     the process flow and `reclassify_all.py` alongside the label: title names a deprecation /
+     removal / retirement / end of support (any source), or an RSS post's first 400 chars do.
+     Release-note bodies are not searched (containerd alone has 20 releases with a
+     "Deprecations" heading). Dry run 2026-12-18: 24 of 2172 items match, 15 not yet flagged
+     (Ingress NGINX retirement posts, Helm 3 EOL, Falco 0.44 eBPF deprecation, AWS Copilot
+     CLI, Bitnami ECR removal, LWKD weeks...). Backfill: `scripts/backfill_deprecation_keywords.py`.
+     The alerts page's 0.5 confidence threshold now only applies to label-flagged items.
   5. Hand-check the 48 `deprecation` labels (~10 min): a first piece of the gold set below.
+- [ ] **EOL cycles aren't flagged as deprecations.** `ingest_eol.py` sets `is_deprecation` for
+  `is_eol` cycles, but all 136 stored ones have `is_deprecation = false` (found 2026-12-18), so
+  the alerts page shows no EOL notices despite its caption. Decide whether they belong there
+  (136 cycle records would crowd it; maybe only recent / upcoming EOLs), then fix or drop the flag.
 - [ ] **Gold eval set.** Hand-label ~150–200 items as a fixed classifier test set, so metrics
   measure real accuracy instead of agreement with silver labels.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
