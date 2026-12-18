@@ -1,7 +1,8 @@
 """Fine-tune DistilBERT on silver labels from the zero-shot classifier.
 
 Only zero-shot and ingestion-time labels are used: items the fine-tuned model
-labelled itself are left out (see src/mlops/label_source.py).
+labelled itself are left out, and so is the hand-checked gold set, which is the test
+set for models/classifier/eval_gold.py (see src/mlops/label_source.py).
 
 The loss is weighted by inverse class frequency and the best epoch is picked by
 macro F1: `deprecation` is ~2.5% of the data, and with a plain loss the model
@@ -90,7 +91,9 @@ def _load_training_data() -> tuple[list[str], list[int]]:
         by_source[source] = by_source.get(source, 0) + 1
     logger.info("Labels by source: %s", by_source)
     items = [item for item in items if is_trainable(item)]
-    logger.info("%d items with zero-shot / ingestion labels (model's own skipped)", len(items))
+    logger.info(
+        "%d items with zero-shot / ingestion labels (model's own and gold skipped)", len(items)
+    )
 
     texts: list[str] = []
     labels: list[int] = []

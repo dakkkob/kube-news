@@ -46,10 +46,10 @@ def test_save_metadata_marks_ingestion_labels(mock_table):
     assert "label_source" not in saved[1]
 
 
-def test_manual_label_is_trainable_and_fixed():
+def test_manual_label_is_held_out_and_fixed():
     from src.mlops.label_source import FIXED_SOURCES, MANUAL
 
-    assert is_trainable({"label_source": MANUAL, "confidence": ""})
+    assert not is_trainable({"label_source": MANUAL, "confidence": ""})
     assert MANUAL in FIXED_SOURCES
 
 

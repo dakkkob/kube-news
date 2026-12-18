@@ -81,11 +81,20 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   random sample of 119 (reviewed by the owner, no overrides). Labels: release 77, blog 29,
   security 18, feature 16, deprecation 14, eol 13. Only 61/119 (51%) of the sample agreed with
   the stored label. Rules: security-fix patch releases are `security`; retirement / EOL posts
-  are `deprecation`; `eol` is endoflife.date cycle records. Remaining:
-  1. Evaluation script: current model vs gold set (per-class report), logged to MLflow.
-  2. Hold `manual` labels out of training once that runs (`is_trainable`), else the metric leaks.
-  3. Use it as the retrain quality gate (below). `feature` / `deprecation` / `eol` are thin
-     (13–16 items): grow them first if per-class numbers matter.
+  are `deprecation`; `eol` is endoflife.date cycle records.
+  1. [x] `models/classifier/eval_gold.py [vN ...] [--mlflow]` scores model versions on it
+     (`src/mlops/gold_eval.py`; runs tagged `eval_set=gold` in MLflow). First results
+     (2026-12-18), accuracy / macro F1: v1 0.19 / 0.21, v2 0.49 / 0.43, v3 0.40 / 0.37,
+     v4 0.33 / 0.33, **v5 (live) 0.44 / 0.41**, v6 (closed PR #27) 0.49 / 0.53. So v5's
+     "0.85 accuracy" was agreement with silver labels. v6 is the only one with any
+     `deprecation` (7/14 found, precision 0.27) or `blog` signal. Every model's main error:
+     `release` predicted as `feature` (v5: 43 of 77). Caveat: v1–v6 were trained on silver
+     labels of most gold items (before the hold-out), so these figures are if anything optimistic.
+  2. [x] `manual` labels are held out of training (`TRAINABLE_SOURCES`).
+  3. Use it as the retrain quality gate (below): train.py evaluates new vs current on the gold
+     set and the PR shows it. `feature` / `deprecation` / `eol` are thin (13–16 items).
+  4. Decide: deploy v6 (better on gold) or retrain first? v6's `deprecation` label would add
+     alerts at 0.27 precision unless `is_deprecation` comes from the keyword rule only.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.

@@ -59,7 +59,15 @@ def ensure_model_downloaded() -> str | None:
     if not s3_prefix:
         return None
 
-    # Determine local cache path based on version
+    return download_model(s3_prefix)
+
+
+def download_model(s3_prefix: str) -> str | None:
+    """Download a model directory from S3 (e.g. ``models/classifier/v4/``), cached locally.
+
+    Returns the local path (named after the version, e.g. ``/tmp/kube-news-model/v4``),
+    or None if the download failed.
+    """
     version = s3_prefix.rstrip("/").split("/")[-1]  # e.g., "v1"
     local_dir = os.path.join(LOCAL_CACHE_DIR, version)
 
@@ -68,7 +76,6 @@ def ensure_model_downloaded() -> str | None:
         logger.debug("Model already cached at %s", local_dir)
         return local_dir
 
-    # Download from S3
     logger.info("Downloading model from s3://%s/%s to %s", S3_BUCKET, s3_prefix, local_dir)
     try:
         import boto3
