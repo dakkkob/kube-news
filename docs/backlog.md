@@ -114,12 +114,17 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      class, else `release`; applied in the classifier, `reclassify_all.py`, the gold eval /
      retrain gate, and to training labels. v6 on gold: accuracy 0.485 → 0.725, macro F1
      0.534 → 0.658 (`release` F1 0.45 → 0.89). Caveat: rule chosen after seeing the gold set.
-     Stored labels: `scripts/backfill_release_labels.py` (406 GitHub releases → `release`).
-  6. [ ] **Next biggest error: `blog` predicted as `feature`** (v6: 16 of 29 blog posts). Same
-     cause: the silver labels call 382 RSS items `feature` and only 19 `blog` (gold RSS: 29 blog,
-     5 feature). No clean source rule here (RSS has every class), so it needs better training
-     labels for RSS, e.g. a second gold-style pass or a zero-shot prompt with a "blog post /
-     newsletter" candidate label.
+     Stored labels: `scripts/backfill_release_labels.py` (406 GitHub releases → `release`,
+     run 2026-12-18).
+  6. [ ] **`blog` predicted as `feature`** (v6: 16 of 29 blog posts). Cause: the silver labels
+     call 382 of ~600 RSS items `feature` and 19 `blog`. Zero-shot can't fix it: on the 57 gold
+     RSS items it scores at best 0.47 accuracy / 0.46 blog F1 (v6: 0.37 / 0.48). gpt-4o-mini
+     with label definitions scores 0.79 / 0.85 (`src/processing/llm_labeller.py`; definitions
+     written after reading the gold set, so somewhat optimistic). Plan (distillation):
+     a. [ ] relabel RSS training items with it (`scripts/llm_relabel.py`, `label_source =
+        gpt-4o-mini`; dry run 2026-12-18: 613 items, 324 blog / 118 feature / 111 release,
+        $0.05; results in `/data/kube-news/llm_rss.jsonl`);
+     b. [ ] retrain; the quality gate compares the new model with v6 on gold.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.

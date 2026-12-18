@@ -63,3 +63,10 @@ def test_gold_file_is_valid():
     items = yaml.safe_load(path.read_text())["items"]
     assert len({i["item_id"] for i in items}) == len(items)
     assert all(i["label"] in labels for i in items)
+
+
+def test_llm_labels_are_trainable_and_kept_by_zero_shot_relabels():
+    from src.mlops.label_source import FIXED_SOURCES, LLM, is_trainable
+
+    assert is_trainable({"label": "blog", "label_source": LLM})
+    assert LLM in FIXED_SOURCES
