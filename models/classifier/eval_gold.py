@@ -60,7 +60,14 @@ def _gold_texts(item_ids: list[str]) -> dict[str, str]:
     return {i: cache[i] for i in item_ids}
 
 
-def _predict(model_dir: str, texts: list[str]) -> list[str]:
+def gold_documents(gold: list[dict]) -> list[str]:
+    """The document each gold item is classified on (its title if the text is missing)."""
+    texts = _gold_texts([g["item_id"] for g in gold])
+    return [texts[g["item_id"]] or g["title"] for g in gold]
+
+
+def predict(model_dir: str, texts: list[str]) -> list[str]:
+    """Labels as the process flow assigns them (``unknown`` under the threshold)."""
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -124,16 +131,15 @@ def main() -> None:
         models = {Path(current).name if current else "CURRENT_MODEL": current}
 
     gold = load_gold()
-    texts = _gold_texts([g["item_id"] for g in gold])
     labels = [g["label"] for g in gold]
-    docs = [texts[g["item_id"]] or g["title"] for g in gold]
+    docs = gold_documents(gold)
 
     results = {}
     for name, model_dir in models.items():
         if not model_dir:
             logger.error("%s: model not available, skipped", name)
             continue
-        result = score(labels, _predict(model_dir, docs))
+        result = score(labels, predict(model_dir, docs))
         report = format_report(name, result)
         print(f"\n{report}\n")
         results[name] = result

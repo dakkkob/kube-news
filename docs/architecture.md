@@ -148,7 +148,9 @@
   │  1. Fetch silver labels from DynamoDB    │
   │  2. Get full text from S3                │
   │  3. Fine-tune DistilBERT (5 epochs)      │
-  │  4. Evaluate new + current model         │
+  │  4. Score new + current on the gold set  │
+  │     (quality gate: no worse on accuracy  │
+  │     and macro F1; fail → issue, no PR)   │
   │  5. Log to MLflow on Databricks          │
   │  6. Refresh AWS creds, upload S3 v{N}/   │
   │  7. Open PR with CURRENT_MODEL update    │

@@ -9,6 +9,10 @@ on:
         description: "Reason for manual retrain"
         required: false
         default: "manual"
+      force:
+        description: "Publish and open a PR even if the new model fails the quality gate"
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -54,8 +58,34 @@ jobs:
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
         run: python models/classifier/train.py train
 
+      # Quality gate (train.py): the new model must be no worse than the current one on the
+      # gold set. If it fails, nothing is uploaded and an issue replaces the PR.
+      - name: Open issue if the quality gate failed
+        if: steps.train.outputs.GATE == 'fail' && github.event.inputs.force != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/retrain-classifier.yml
+        run: |
+          {
+            echo "Automated retraining (trigger: \`${{ github.event_name }}\`) produced a model that is"
+            echo "worse than the current one on the gold set, so it was **not** uploaded and no PR was"
+            echo "opened. Nothing changed in production."
+            echo
+            cat /tmp/kube-news-classifier-output/report.md
+            echo
+            echo "---"
+            echo "To publish it anyway, run the workflow manually with **force** ($WORKFLOW_URL)."
+            echo "That retrains from scratch, so the result can differ. Logs: $RUN_URL"
+          } > /tmp/issue-body.md
+          gh issue create \
+            --title "Retrained classifier rejected by quality gate ($(date -u +%Y-%m-%d))" \
+            --assignee "${{ github.repository_owner }}" \
+            --body-file /tmp/issue-body.md
+
       # The OIDC session lasts 1 hour and training takes longer: log in again for the upload
       - name: Refresh AWS credentials
+        if: steps.train.outputs.GATE == 'pass' || github.event.inputs.force == 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
@@ -63,6 +93,7 @@ jobs:
 
       - name: Publish model to S3
         id: publish
+        if: steps.train.outputs.GATE == 'pass' || github.event.inputs.force == 'true'
         env:
           S3_BUCKET: kube-news-raw
           AWS_REGION: eu-north-1
@@ -70,16 +101,24 @@ jobs:
           MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
           DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
-        run: python models/classifier/train.py publish
+          FORCE: ${{ github.event.inputs.force == 'true' && '--force' || '' }}
+        run: python models/classifier/train.py publish $FORCE
 
       - name: Write PR body
+        if: steps.publish.outcome == 'success'
         env:
           MODEL_VERSION: ${{ steps.publish.outputs.MODEL_VERSION }}
           TRIGGER: ${{ github.event_name }}
+          GATE: ${{ steps.train.outputs.GATE }}
         run: |
           {
             echo "Automated retraining triggered by: \`$TRIGGER\`"
             echo
+            if [ "$GATE" = "fail" ]; then
+              echo "> [!WARNING]"
+              echo "> Published with **force** although the new model failed the quality gate."
+              echo
+            fi
             cat /tmp/kube-news-classifier-output/report.md
             echo
             echo "## What changed"
@@ -89,6 +128,7 @@ jobs:
           } > /tmp/pr-body.md
 
       - name: Create Pull Request
+        if: steps.publish.outcome == 'success'
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}

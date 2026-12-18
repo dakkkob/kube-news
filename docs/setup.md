@@ -365,15 +365,18 @@ The retraining workflow triggers automatically when drift is detected, or manual
    echo "{\"reviewers\":[{\"type\":\"User\",\"id\":$ID}]}" | \
      gh api -X PUT repos/<you>/kube-news/environments/retrain --input -
    ```
-4. **Manual trigger:** `gh workflow run retrain-classifier.yml`
+4. **Manual trigger:** `gh workflow run retrain-classifier.yml` (add `-f force=true` to
+   publish even if the new model fails the quality gate)
 5. **Automated trigger:** The drift-check flow sends a `repository_dispatch` event when drift is detected
 
 Every run waits for your approval (GitHub emails you; approve under Actions → the run →
 **Review deployments**). Ignored runs expire after 30 days. The workflow then trains DistilBERT
-on silver labels (~70 min), evaluates the current model on the same split, logs in to AWS
-again (the OIDC session lasts 1 hour), uploads to S3, and opens a PR assigned to you with both
-models' metrics. Merge the PR to promote the model, close it to discard. If any step fails,
-it opens an issue assigned to you.
+on silver labels (~70 min) and scores the new and the current model on the hand-checked gold
+set (`evals/classifier_gold.yaml`). **Quality gate:** if the new model is worse on accuracy or
+macro F1, nothing is uploaded and you get an issue with the comparison instead of a PR.
+Otherwise it logs in to AWS again (the OIDC session lasts 1 hour), uploads to S3, and opens a
+PR assigned to you with both models' gold and silver metrics. Merge the PR to promote the
+model, close it to discard. If any step fails, it opens an issue assigned to you.
 
 ---
 

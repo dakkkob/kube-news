@@ -91,8 +91,10 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      `release` predicted as `feature` (v5: 43 of 77). Caveat: v1–v6 were trained on silver
      labels of most gold items (before the hold-out), so these figures are if anything optimistic.
   2. [x] `manual` labels are held out of training (`TRAINABLE_SOURCES`).
-  3. Use it as the retrain quality gate (below): train.py evaluates new vs current on the gold
-     set and the PR shows it. `feature` / `deprecation` / `eol` are thin (13–16 items).
+  3. [x] Retrain quality gate: train.py scores new vs current on the gold set; a new model
+     worse on accuracy or macro F1 isn't uploaded and the workflow opens an issue instead of a
+     PR (manual run with `force` overrides). Checked on v6 vs v5 (passes) and v5 vs v6 (fails).
+     `feature` / `deprecation` / `eol` are thin (13–16 items), so they aren't gated on.
   4. Decide: deploy v6 (better on gold) or retrain first? v6's `deprecation` label would add
      alerts at 0.27 precision unless `is_deprecation` comes from the keyword rule only.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
@@ -109,15 +111,9 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   (OIDC creds expired mid-run); re-enabled after PR #20 merged and a test run passed.
 - [x] ~~Retrains run without approval~~: the job now uses the `retrain` environment (owner as
   required reviewer), refreshes AWS credentials before uploading, and opens an issue on failure.
-- [ ] **No quality gate on retraining.** (Partial: retrain PRs now show the current model's
-  metrics and per-class report on the same split, for review. Not an automatic gate, see below.
-  Note: the premise below that stored labels are "mostly the current model's" was wrong, see
-  the v1 audit above; the retrain PR body repeats that caveat and should be corrected.) Retrains v2 (Apr) and v3 (Dec) both opened PRs (closed).
-  Their metrics aren't comparable with v1's: each run evaluates on its own random 20% split of
-  the stored labels, which since v1 are mostly v1's own predictions, and DynamoDB doesn't record
-  which model labelled an item. So a gate on stored labels would always favour the current model.
-  Needs a fixed reference set neither model labelled: the gold set (below), or zero-shot labels
-  of a fixed sample as a stopgap. Then evaluate current vs new on it, and skip the PR if worse.
+- [x] ~~No quality gate on retraining~~: retrains are gated on the gold set (see the gold set
+  item above). The old comparison on a random split of stored labels stays in the PR as
+  "agreement with silver labels", which always favoured the model that produced the labels.
 
 ## RAG chat
 
