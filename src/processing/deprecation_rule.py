@@ -1,8 +1,9 @@
 """Keyword rule for ``is_deprecation``, independent of the classifier.
 
-The classifier has never predicted ``deprecation`` reliably: the zero-shot labels it is
-trained on are inconsistent (see docs/backlog.md), so the Deprecation Alerts page stayed
-empty. This rule flags an item when:
+The flag comes from this rule alone (or from a hand-checked ``deprecation`` label), never from
+the classifier's label: v1-v5 never predicted ``deprecation``, and v6's predictions are right
+only 27% of the time on the gold set (models/classifier/eval_gold.py). This rule flags an
+item when:
 
 - its **title** names a deprecation, removal, retirement or end of support (any source), or
 - it is a **blog post / newsletter** (RSS) whose **opening text** does.
@@ -63,6 +64,9 @@ def matches_deprecation_keywords(item: dict[str, Any]) -> bool:
     return False
 
 
-def is_deprecation(label: str, item: dict[str, Any]) -> bool:
-    """The item's ``is_deprecation`` flag: the classifier's label or the keyword rule."""
-    return label == "deprecation" or matches_deprecation_keywords(item)
+def is_deprecation(item: dict[str, Any], manual_label: str = "") -> bool:
+    """The item's ``is_deprecation`` flag: the keyword rule, or a hand-checked label.
+
+    Pass ``manual_label`` only for labels set by hand; classifier labels are ignored.
+    """
+    return manual_label == "deprecation" or matches_deprecation_keywords(item)

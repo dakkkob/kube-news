@@ -50,7 +50,7 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      items are inferred (`src/mlops/label_source.py`). As of 2026-12-13: 1244 zero-shot, 8 ingestion,
      887 model labels (excluded until step 1 relabels them). Note: items the deployed model labels
      never enter training unless relabelled, so step 1 will need repeating (or the gold set).
-  3. [x] Retrained (2026-12-13). **v5 (PR #25, live):** accuracy 0.85 vs v4 0.61 on the same
+  3. [x] Retrained (2026-12-13). **v5 (PR #25, live until v6):** accuracy 0.85 vs v4 0.61 on the same
      split, `security` precision 0.36 → 0.80, but `deprecation` 0/10 and `blog` 0/8.
      **v6 (PR #27, closed):** class-weighted loss + best epoch by macro F1 (PR #26, kept in
      `train.py`): `blog` 5/8, but `deprecation` precision 0.11 (would flood the alerts page),
@@ -85,7 +85,7 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   1. [x] `models/classifier/eval_gold.py [vN ...] [--mlflow]` scores model versions on it
      (`src/mlops/gold_eval.py`; runs tagged `eval_set=gold` in MLflow). First results
      (2026-12-18), accuracy / macro F1: v1 0.19 / 0.21, v2 0.49 / 0.43, v3 0.40 / 0.37,
-     v4 0.33 / 0.33, **v5 (live) 0.44 / 0.41**, v6 (closed PR #27) 0.49 / 0.53. So v5's
+     v4 0.33 / 0.33, **v5 0.44 / 0.41**, v6 (live since 2026-12-18) 0.49 / 0.53. So v5's
      "0.85 accuracy" was agreement with silver labels. v6 is the only one with any
      `deprecation` (7/14 found, precision 0.27) or `blog` signal. Every model's main error:
      `release` predicted as `feature` (v5: 43 of 77). Caveat: v1–v6 were trained on silver
@@ -95,8 +95,12 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      worse on accuracy or macro F1 isn't uploaded and the workflow opens an issue instead of a
      PR (manual run with `force` overrides). Checked on v6 vs v5 (passes) and v5 vs v6 (fails).
      `feature` / `deprecation` / `eol` are thin (13–16 items), so they aren't gated on.
-  4. Decide: deploy v6 (better on gold) or retrain first? v6's `deprecation` label would add
-     alerts at 0.27 precision unless `is_deprecation` comes from the keyword rule only.
+  4. [x] **v6 deployed** (2026-12-18, CURRENT_MODEL; better than v5 on gold, passes the gate).
+     `is_deprecation` now comes from the keyword rule only (or a hand-checked label), never the
+     classifier's label: v6's `deprecation` precision on gold is 0.27. No stored flags changed:
+     all 26 flagged items and all 24 keyword matches are gold items. Stored labels are not
+     relabelled with v6 (only new items get v6 labels): on the sample, stored labels agreed
+     with gold 51% of the time, v6 49%, so a relabel would not obviously help.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.

@@ -55,7 +55,7 @@ def main() -> None:
                 full_item = {**db_item, **get_item(db_item["s3_key"])}
 
         label = entry["label"]
-        dep = is_deprecation(label, full_item)
+        dep = is_deprecation(full_item, manual_label=label)
         print(
             f"  {db_item.get('label', '') or '-':<11} -> {label:<11} "
             f"is_deprecation {db_item.get('is_deprecation')} -> {str(dep).lower():<5}  "
