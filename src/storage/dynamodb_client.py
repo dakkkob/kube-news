@@ -130,14 +130,13 @@ def _passes_confidence(item: dict[str, Any], min_confidence: float) -> bool:
     return float(conf_str) >= min_confidence
 
 
-def query_deprecations(limit: int = 50, min_confidence: float = 0.5) -> list[dict[str, Any]]:
-    """Query items flagged as deprecations, sorted by date."""
+def query_deprecations(limit: int = 50) -> list[dict[str, Any]]:
+    """Query items flagged as deprecations, sorted by date.
+
+    No confidence filter: the flag comes from the keyword rule, ingestion or a hand-checked
+    label, never from the classifier, so its confidence says nothing about it.
+    """
     items = _paginated_scan(Attr("is_deprecation").eq("true"), limit * 2)
-    # The confidence is the classifier's: it only says something about items flagged
-    # because of their label, not those flagged by the keyword rule (or at ingestion).
-    items = [
-        i for i in items if i.get("label") != "deprecation" or _passes_confidence(i, min_confidence)
-    ]
     items.sort(key=lambda x: x.get("published_at", ""), reverse=True)
     return items[:limit]
 

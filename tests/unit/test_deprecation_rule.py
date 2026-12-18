@@ -55,8 +55,13 @@ def test_release_body_ignored():
     assert not matches_deprecation_keywords(item)
 
 
-def test_is_deprecation_label_or_rule():
-    plain = {"title": "v1.2.3", "source_type": "github_release"}
-    assert is_deprecation("deprecation", plain)
-    assert not is_deprecation("release", plain)
-    assert is_deprecation("feature", {"title": "Helm 3 End of Life", "source_type": "rss"})
+def test_is_deprecation_ignores_classifier_label():
+    plain = {"title": "Kyverno v1.17.0", "source_type": "github_release"}
+    assert not is_deprecation(plain)
+    assert is_deprecation({"title": "Helm 3 End of Life", "source_type": "rss"})
+
+
+def test_is_deprecation_trusts_manual_label():
+    plain = {"title": "Kyverno v1.17.0", "source_type": "github_release"}
+    assert is_deprecation(plain, manual_label="deprecation")
+    assert not is_deprecation(plain, manual_label="release")

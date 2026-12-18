@@ -227,7 +227,7 @@ def main() -> None:
             item_id=row["item_id"],
             label=row["label"],
             confidence=row["confidence"],
-            is_deprecation=is_deprecation(row["label"], full_items[row["item_id"]]),
+            is_deprecation=is_deprecation(full_items[row["item_id"]]),
             is_security=row["label"] == "security",
             label_source=ZERO_SHOT,
         )

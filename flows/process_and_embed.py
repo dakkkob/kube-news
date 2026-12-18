@@ -133,7 +133,7 @@ def update_dynamo_labels(items: list[dict]) -> int:
 
         label = item.get("label", "unknown")
         confidence = float(item.get("confidence", 0.0))
-        is_dep = is_deprecation(label, item)  # model label or keyword rule
+        is_dep = is_deprecation(item)  # keyword rule only, not the model's label
         is_sec = label == "security"
         entities = item.get("entities")
 
