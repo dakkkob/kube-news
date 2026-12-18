@@ -11,6 +11,7 @@ import httpx
 
 from src.config import HF_API_TOKEN, USE_LOCAL_CLASSIFIER
 from src.mlops.label_source import ZERO_SHOT, model_label_source
+from src.processing.label_policy import apply_label_policy
 
 logger = logging.getLogger(__name__)
 
@@ -180,8 +181,13 @@ def _classify_zero_shot(text: str, threshold: float = 0.3) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def classify_text(text: str, threshold: float = 0.3) -> dict[str, Any]:
+def classify_text(
+    text: str, threshold: float = 0.3, source_type: str | None = None
+) -> dict[str, Any]:
     """Classify text. Uses fine-tuned model if available, else zero-shot.
+
+    With ``source_type``, the source-type label rule applies (src.processing.label_policy:
+    a GitHub release is ``security`` or ``release``).
 
     Returns:
         {"label": str, "confidence": float, "all_scores": dict[str, float],
@@ -191,9 +197,14 @@ def classify_text(text: str, threshold: float = 0.3) -> dict[str, Any]:
         return {"label": "unknown", "confidence": 0.0, "all_scores": {}}
 
     if USE_LOCAL_CLASSIFIER and _has_local_model():
-        return _classify_local(text, threshold)
+        result = _classify_local(text, threshold)
+    else:
+        result = _classify_zero_shot(text, threshold)
 
-    return _classify_zero_shot(text, threshold)
+    result["label"], result["confidence"] = apply_label_policy(
+        result["label"], result["confidence"], result["all_scores"], source_type
+    )
+    return result
 
 
 def classify_batch(texts: list[str], threshold: float = 0.3) -> list[dict[str, Any]]:
