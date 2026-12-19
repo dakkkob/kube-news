@@ -1,8 +1,16 @@
-"""Source-type label rule, applied to every classifier label (fine-tuned and zero-shot).
+"""Label rules, applied to every classifier label (fine-tuned and zero-shot), in this order.
+
+1. Source-type rule (``apply_label_policy``, ``policy_label``), below.
+2. Deprecation rule (``deprecation_label``): an item flagged by the deprecation keyword rule
+   (src.processing.deprecation_rule, which also drives the alerts page) is labelled
+   ``deprecation``, unless the classifier says ``security``.
+
+Source-type rule
+----------------
 
 **A GitHub release is labelled ``security`` if the classifier's top class is ``security``,
 otherwise ``release``.** It is never ``feature``, ``blog``, ``eol``, ``deprecation`` or
-``unknown``: deprecations are flagged separately (``is_deprecation``, keyword rule).
+``unknown`` (except through the deprecation rule).
 
 Why: the zero-shot labels the models are trained on call a third of all GitHub releases
 ``feature`` (321 of ~1000), and every model learnt that: ``release`` predicted as ``feature``
@@ -17,6 +25,20 @@ sample would confirm it.
 Picking between ``release`` and ``security`` by their renormalised scores does worse
 (0.689 / 0.634): when the model puts almost nothing on either (both ~0.04), that is a coin
 flip, and it called several feature-heavy releases ``security``.
+
+Deprecation rule
+----------------
+**The label agrees with the alerts page**: an item there is labelled ``deprecation``. v7 never
+predicts ``deprecation`` (6 of its 1925 training labels were deprecations: the hand-checked
+deprecations are held out as gold), so without this rule no new item would carry the label.
+
+On the gold set (2026-12-19), v7 goes from accuracy 0.832 / macro F1 0.713 to 0.862 / 0.850
+(``deprecation`` F1 0.00 -> 0.63, ``feature`` 0.70 -> 0.94, ``blog`` 0.81 -> 0.76). The rule
+flags 24 gold items, 12 of them deprecations (of 14); the other 12 are migration posts, weekly
+newsletters and release announcements that mention a deprecation in their opening text. Title
+matches alone are all right (7 of 7) but catch half the deprecations; that would change the
+alerts page too. ``security`` is kept so that security advisories keep ``is_security`` (no
+gold item is both).
 """
 
 from __future__ import annotations
@@ -41,4 +63,11 @@ def policy_label(label: str, source_type: str | None) -> str:
     """The rule for a stored label without scores (training data, backfills)."""
     if source_type == GITHUB_RELEASE and label != "security":
         return "release"
+    return label
+
+
+def deprecation_label(label: str, keyword_match: bool) -> str:
+    """``deprecation`` if the deprecation keyword rule flags the item, unless it is ``security``."""
+    if keyword_match and label != "security":
+        return "deprecation"
     return label
