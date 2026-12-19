@@ -116,15 +116,26 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
      0.534 → 0.658 (`release` F1 0.45 → 0.89). Caveat: rule chosen after seeing the gold set.
      Stored labels: `scripts/backfill_release_labels.py` (406 GitHub releases → `release`,
      run 2026-12-18).
-  6. [ ] **`blog` predicted as `feature`** (v6: 16 of 29 blog posts). Cause: the silver labels
+  6. [x] **`blog` predicted as `feature`** (v6: 16 of 29 blog posts). Cause: the silver labels
      call 382 of ~600 RSS items `feature` and 19 `blog`. Zero-shot can't fix it: on the 57 gold
      RSS items it scores at best 0.47 accuracy / 0.46 blog F1 (v6: 0.37 / 0.48). gpt-4o-mini
      with label definitions scores 0.79 / 0.85 (`src/processing/llm_labeller.py`; definitions
      written after reading the gold set, so somewhat optimistic). Plan (distillation):
-     a. [ ] relabel RSS training items with it (`scripts/llm_relabel.py`, `label_source =
-        gpt-4o-mini`; dry run 2026-12-18: 613 items, 324 blog / 118 feature / 111 release,
-        $0.05; results in `/data/kube-news/llm_rss.jsonl`);
-     b. [ ] retrain; the quality gate compares the new model with v6 on gold.
+     a. [x] relabel RSS training items with it (`scripts/llm_relabel.py`, `label_source =
+        gpt-4o-mini`; written 2026-12-18: 613 items, 324 blog / 118 feature / 111 release,
+        $0.05; answers in `/data/kube-news/llm_rss.jsonl`);
+     b. [x] retrain: **v7** (PR #38, merged 2026-12-19) on gold: accuracy 0.725 → 0.832, macro
+        F1 0.658 → 0.713, `blog` F1 0.48 → 0.81, `feature` 0.47 → 0.70. But `deprecation`
+        F1 0.48 → 0.00: only 6 of 1925 training labels were deprecations.
+  7. [x] **Deprecation label follows the keyword rule** (`deprecation_label` in
+     `src/processing/label_policy.py`): an item flagged for the alerts page is labelled
+     `deprecation` unless the classifier says `security`. Applied in the process flow,
+     `reclassify_all.py` and the gold eval / retrain gate. v7 on gold: accuracy 0.832 → 0.862,
+     macro F1 0.713 → 0.850 (`deprecation` 0.00 → 0.63). No stored labels change: all 26
+     flagged items have hand-checked labels. Precision is 0.50 (12 of 24 gold matches): the
+     misses are migration posts and newsletters matched on their opening text; title-only
+     matching is 7 of 7 right but finds half the deprecations, and would also shrink the
+     alerts page.
 - [ ] **Label skew.** ~45% of items are `security` (CNCF blog: 134, Karpenter/Kyverno releases
   labelled security); `deprecation` is only 28 items (1.3%), and it's the class the deprecation
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.

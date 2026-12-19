@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.mlops.label_source import FIXED_SOURCES, ZERO_SHOT, label_source  # noqa: E402
 from src.processing.deprecation_rule import is_deprecation  # noqa: E402
-from src.processing.label_policy import apply_label_policy  # noqa: E402
+from src.processing.label_policy import apply_label_policy, deprecation_label  # noqa: E402
 from src.processing.text_cleaner import build_document  # noqa: E402
 from src.storage.dynamodb_client import (  # noqa: E402
     _get_table,
@@ -228,19 +228,21 @@ def main() -> None:
         row = saved[db_item["item_id"]]
         if row["label"] is None:
             continue
+        is_dep = is_deprecation(full_items[row["item_id"]])
+        label = deprecation_label(row["label"], is_dep)
         update_processing_results(
             item_id=row["item_id"],
-            label=row["label"],
+            label=label,
             confidence=row["confidence"],
-            is_deprecation=is_deprecation(full_items[row["item_id"]]),
-            is_security=row["label"] == "security",
+            is_deprecation=is_dep,
+            is_security=label == "security",
             label_source=ZERO_SHOT,
         )
         if qdrant_client:
             with contextlib.suppress(Exception):  # point may not exist in Qdrant yet
                 qdrant_client.set_payload(
                     collection_name=QDRANT_COLLECTION,
-                    payload={"label": row["label"]},
+                    payload={"label": label},
                     points=[_qdrant_point_id(row["item_id"])],
                 )
         written += 1

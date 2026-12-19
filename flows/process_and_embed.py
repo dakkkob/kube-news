@@ -8,9 +8,10 @@ from prefect import flow, task
 
 from src.mlops.mlflow_tracker import log_classification_batch
 from src.processing.classifier import classify_text
-from src.processing.deprecation_rule import is_deprecation
+from src.processing.deprecation_rule import is_deprecation, matches_deprecation_keywords
 from src.processing.embedder import embed_batch
 from src.processing.entity_extractor import extract_entities
+from src.processing.label_policy import deprecation_label
 from src.processing.text_cleaner import build_document
 from src.storage.dynamodb_client import (
     mark_embedded,
@@ -78,7 +79,8 @@ def classify_items(items: list[dict]) -> list[dict]:
             continue
 
         result = classify_text(doc, source_type=item.get("source_type"))
-        item["label"] = result["label"]
+        # The label agrees with the alerts page (src.processing.label_policy)
+        item["label"] = deprecation_label(result["label"], matches_deprecation_keywords(item))
         item["confidence"] = result["confidence"]
         item["label_source"] = result.get("label_source")
 

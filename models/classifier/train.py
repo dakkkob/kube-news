@@ -286,9 +286,11 @@ def train() -> None:
     # Gold set texts and the current model's gold score, while AWS credentials are valid
     gold = load_gold()
     gold_labels = [g["label"] for g in gold]
-    gold_docs, gold_sources = gold_inputs(gold)
+    gold_docs, gold_sources, gold_keywords = gold_inputs(gold)
     current_gold = (
-        score(gold_labels, predict(current[1], gold_docs, gold_sources)) if current else None
+        score(gold_labels, predict(current[1], gold_docs, gold_sources, gold_keywords))
+        if current
+        else None
     )
     if current_gold:
         logger.info("Current model on gold:\n%s", format_report(current[0], current_gold))
@@ -410,7 +412,7 @@ def train() -> None:
         json.dump(LABEL2ID, f, indent=2)
 
     # Quality gate: new vs current on the hand-checked gold set
-    candidate_gold = score(gold_labels, predict(MODEL_DIR, gold_docs, gold_sources))
+    candidate_gold = score(gold_labels, predict(MODEL_DIR, gold_docs, gold_sources, gold_keywords))
     gold_report = format_report("new", candidate_gold)
     logger.info("New model on gold:\n%s", gold_report)
     gate_passed, gate_reasons = quality_gate(candidate_gold, current_gold)
