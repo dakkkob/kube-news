@@ -135,7 +135,8 @@
             │                              │
             └──────────┬───────────────────┘
                        ▼
-               Any drift detected?
+          Confidence drift detected?
+          (embedding drift: recorded only)
                │ YES                │ NO
                ▼                    ▼
          repository_dispatch     Save metrics to
@@ -186,10 +187,13 @@ PSI (Population Stability Index) compares the distribution of document embedding
 against a stored baseline. If new sources introduce content that clusters in different
 areas of embedding space (e.g., adding container runtime articles when the model was
 trained on release notes), PSI goes up. Above 0.2 = significant shift.
-**Retrain because there's new content to learn from.**
 
-Either check exceeding its threshold triggers a `repository_dispatch` event to GitHub,
-which starts the retraining workflow automatically.
+Only **confidence drift** triggers a `repository_dispatch` event to GitHub, which starts the
+retraining workflow (`RETRAIN_TRIGGERS` in `flows/drift_check.py`). Embedding drift is
+recorded and shown on the dashboard, but doesn't retrain: the embedding model never changes in
+a retrain, so its PSI stays where it is and would ask for a retrain at every run. It did, at
+0.21 on 2026-12-18 and 2026-12-21, each time on the same training data as the live model.
+New content is worth a retrain once it has trainable labels, not when its embeddings move.
 
 ### 5. RAG Chat
 
