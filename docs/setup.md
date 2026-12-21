@@ -40,7 +40,7 @@ The token does two jobs:
   Reading *public* repos needs no explicit grant, so a token scoped to just `kube-news` still
   lifts the limit for `kubernetes/kubernetes`, `kyverno`, `helm`, `istio` and the rest.
 - **Triggering retraining** — `flows/drift_check.py` sends a `repository_dispatch` event to
-  `dakkkob/kube-news`. That API requires **Contents: write** on the target repo; a read-only
+  `dakkkob/kube-news` when confidence drift is detected. That API requires **Contents: write** on the target repo; a read-only
   token returns 403 and the automated retraining loop silently never fires.
 
 ### AWS Account (free tier)

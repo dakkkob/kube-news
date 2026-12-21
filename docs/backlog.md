@@ -141,6 +141,13 @@ Findings from the Dec 2026 re-assessment. Ordered by priority within each sectio
   alerts and the Kyverno CEL use case depend on. Add keyword rules or a deprecation-specific check.
 - [ ] Nearly all Istio releases are labelled `security` (confidence 0.3–0.5), even link-only
   pre-releases and the 1.32.0 feature release. Part of the label-skew problem above.
+- [x] **Embedding drift kept asking for retrains** (PSI 0.21 vs threshold 0.2 on 2026-12-18 and
+  2026-12-21; both runs cancelled): only confidence drift triggers a retrain now
+  (`RETRAIN_TRIGGERS` in `flows/drift_check.py`); embedding drift is recorded only.
+- [ ] Retrain when enough new trainable labels (ingestion, zero-shot, gpt-4o-mini) have
+  arrived since the live model was trained, the trigger embedding drift was standing in for.
+- [ ] Refresh the embedding-PSI reference set: 200 vectors from the early data; a larger,
+  recent sample would make the dashboard figure meaningful again.
 - [x] ~~Retrain loop never fired~~: it did. Drift detection dispatched a retrain on 2026-12-07
   and the workflow opened PR #12 (classifier v3), but nobody noticed: the bot PR had no
   assignee or reviewer. The workflow now assigns the repo owner and requests their review.
